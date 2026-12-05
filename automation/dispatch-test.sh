@@ -327,6 +327,7 @@ cat >"$STUB_DIR/claude-stub" <<'EOF'
   echo "ARGS: $*"
   echo "BG_WAIT_CEILING_MS: ${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS-unset}"
   echo "CI: ${CI-unset}"
+  echo "TICK_LOG: ${KARI_AUTOMATION_TICK_LOG-unset}"
   echo "STDIN:"
   cat
 } >"$STUB_OUT"
@@ -354,6 +355,17 @@ expect_contains "$w/stub-out" "BG_WAIT_CEILING_MS: 5400000" \
 # cap and OOMed the host (#415).
 expect_contains "$w/stub-out" "CI: true" \
   "launch runs the session with CI=true so tooling never enters watch mode"
+# The session is told its own log path, so the issue-pipeline can write
+# a claim line there before it claims anything: a tick killed later still
+# leaves a log that names its branch for claim-liveness.sh (#322).
+expect_eq "$(sed -n 's/^TICK_LOG: //p' "$w/stub-out")" \
+  "$(find "$w/state/logs" -name 'issue-pipeline-*.log')" \
+  "launch hands the session its own log path in KARI_AUTOMATION_TICK_LOG"
+# The variable is the only coupling between this script and the playbook
+# prose that writes through it: a rename on either side would silently
+# put a killed tick back to tick_log=none.
+expect_contains "$HERE/agents/issue-pipeline.md" 'KARI_AUTOMATION_TICK_LOG' \
+  "the issue-pipeline playbook writes its claim line through the variable"
 
 w="$(new_work)"
 write_agent "$w" issue-pipeline.md issue-pipeline true 1h fable
@@ -493,6 +505,38 @@ expect_eq "$(cat "$w/exit-code")" 0 \
 expect_eq \
   "$(find "$w/state/usage" -name 'issue-pipeline-*.json' | wc -l)" 2 \
   "each attempt keeps its own usage record"
+
+# Both attempts share one log, so a claim line the first attempt wrote
+# before it hit the limit is still on record after the retry (#322).
+STUB_CLAIM_RETRY="$STUB_DIR/claude-claim-retry-stub"
+cat >"$STUB_CLAIM_RETRY" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+echo "INVOKED: $*" >>"$STUB_OUT"
+case "$*" in
+  *"--model opus"*)
+    printf '{"type":"result","result":"retry ok","usage":{},'
+    printf '"is_error":false,"total_cost_usd":0.5}\n'
+    ;;
+  *)
+    echo "claim: agent/retried (#41)" >>"$KARI_AUTOMATION_TICK_LOG"
+    printf '{"type":"result","result":"limit reached","usage":{},'
+    printf '"is_error":true,"api_error_status":429,"total_cost_usd":0.01}\n'
+    exit 1
+    ;;
+esac
+EOF
+chmod +x "$STUB_CLAIM_RETRY"
+w="$(new_work)"
+write_fallback_agent "$w"
+export STUB_OUT="$w/stub-out"
+STUB_CLAUDE="$STUB_CLAIM_RETRY" run_launch "$w"
+expect_eq "$(attempts_of "$w")" 2 "the claiming attempt was retried"
+RETRY_LOG="$(find "$w/state/logs" -name 'issue-pipeline-*.log')"
+expect_contains "$RETRY_LOG" "claim: agent/retried (#41)" \
+  "the first attempt's claim line survives the retry"
+expect_contains "$RETRY_LOG" "retry issue-pipeline:" \
+  "...in the same log that records the retry"
 
 # The retry is bounded at one, and the case that proves it is the one the
 # fleet will actually meet: a SPEND cap is account-wide rather than
@@ -1157,6 +1201,34 @@ expect_eq "$(tail -n1 "$log")" "tick exited 1" \
 expect_eq "$(grep -c "You've hit your session limit" "$log")" 1 \
   "the unterminated last line survives the newline guard"
 
+# A killed tick's claim line survives (#322). The playbook appends
+# "claim: agent/<slug> (#N)" to its own log before claiming anything; a
+# limit kill after that must leave the line intact above the limit
+# message, the usage line and the trailer, or claim-liveness.sh cannot
+# tie the log to the branch (test 14j reads exactly this log).
+STUB_CLAIM_LIMIT="$STUB_DIR/claude-claim-limit-stub"
+cat >"$STUB_CLAIM_LIMIT" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+echo "claim: agent/${STUB_SLUG:-claimed} (#41)" >>"$KARI_AUTOMATION_TICK_LOG"
+printf "You've reached your Fable 5 limit"
+exit 1
+EOF
+chmod +x "$STUB_CLAIM_LIMIT"
+w="$(new_work)"
+write_agent "$w" issue-pipeline.md issue-pipeline true 1h fable
+export STUB_OUT="$w/stub-out"
+STUB_CLAUDE="$STUB_CLAIM_LIMIT" run_launch "$w"
+log="$(only_log "$w")"
+expect_contains "$log" "claim: agent/claimed (#41)" \
+  "a limit-killed tick's log keeps the claim line it wrote"
+expect_contains "$log" "usage: unavailable" \
+  "...beside the usage line"
+expect_eq "$(grep -c "You've reached your Fable 5 limit" "$log")" 1 \
+  "...and the limit message, once"
+expect_eq "$(tail -n1 "$log")" "tick exited 1" \
+  "...and still ends in the trailer"
+
 # Usage capture (#467): the session runs with --output-format json, and
 #     its result object is folded back into the log -- the result text
 #     (so the log reads as before), a "usage:" line, one "usage <model>:"
@@ -1601,25 +1673,39 @@ expect_eq "$(fact_of "$w" verdict)" ALIVE \
 
 # 14j. The dispatching tick's log and its trailer (section 13): printed
 #      for the run summary, never part of the verdict.
+#      The log is a real one: a tick run through the dispatcher whose
+#      session wrote its claim line and then died on the usage limit
+#      (section 13's stub), not a hand-written line no tick produces.
 w="$(new_work)"
 new_liveness "$w" logged
 age_liveness
-mkdir -p "$w/state/logs"
-cat >"$w/state/logs/issue-pipeline-20260821T090000.log" <<'EOF'
-dispatched worker for agent/logged
-You've hit your session limit
-tick exited 1
-EOF
+write_agent "$w" issue-pipeline.md issue-pipeline true 1h fable
+export STUB_OUT="$w/stub-out"
+STUB_SLUG=logged STUB_CLAUDE="$STUB_CLAIM_LIMIT" run_launch "$w"
 STUB_GH_UPDATED="$OLD_ISO" run_liveness "$w" logged 41
-expect_eq "$(fact_of "$w" tick_log)" \
-  "$w/state/logs/issue-pipeline-20260821T090000.log" \
-  "the tick log mentioning the branch is found"
+expect_eq "$(fact_of "$w" tick_log)" "$(only_log "$w")" \
+  "a limit-killed tick's log is found through its claim line"
 expect_eq "$(fact_of "$w" tick_log_trailer)" 1 \
   "the trailer's exit code is read off the last line"
 expect_eq "$(fact_of "$w" tick_log_last)" "tick exited 1" \
   "the log's last line is quoted verbatim"
 expect_eq "$(fact_of "$w" verdict)" DEAD \
   "a tick log does not change the verdict the conjunction reached"
+
+# The shape #322's validation reproduced: a tick killed before it wrote
+# any claim line (a hand-run playbook has no tick log at all, and ticks
+# before #322 never wrote one). Nothing names the branch, so there is
+# nothing to find — the fact is silent rather than wrong.
+w="$(new_work)"
+new_liveness "$w" unclaimed
+age_liveness
+mkdir -p "$w/state/logs"
+printf "You've reached your Fable 5 limit\n%s\ntick exited 1\n" \
+  "usage: unavailable (session output was not a result object)" \
+  >"$w/state/logs/issue-pipeline-20261122T000000.log"
+STUB_GH_UPDATED="$OLD_ISO" run_liveness "$w" unclaimed 41
+expect_eq "$(fact_of "$w" tick_log)" none \
+  "a killed tick with no claim line is not tied to the branch"
 
 # A log with no trailer means SIGKILL (the OOM killer) or a tick still
 # running — never "finished cleanly".
