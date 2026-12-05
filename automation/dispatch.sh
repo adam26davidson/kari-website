@@ -690,7 +690,9 @@ launch() { # launch <name> <model> <fallback> <agent-file> — backgrounded
     # for ~30 minutes grew five workers to V8's ~4 GB heap cap each and
     # OOMed the host (2026-08-21, #412/#415); the same code ran once in
     # 1.5 GB.
-    # KARI_AUTOMATION_TICK_LOG: see the header (#322).
+    # KARI_AUTOMATION_TICK_LOG: see the header (#322). It hands over the
+    # log's path, not its contents, so SC2094 (read and write of one
+    # file in a pipeline) does not apply.
     # Unquoted ${var:+...} is deliberate: no flag at all when unset.
     # `|| rc=$?` rather than a bare status read: under set -e a failing
     # session would otherwise end the subshell here, before the reap.
@@ -713,7 +715,7 @@ launch() { # launch <name> <model> <fallback> <agent-file> — backgrounded
           --property=OOMPolicy=continue --property="MemoryMax=$MEMORY_MAX" --)
       fi
       rc=0
-      # shellcheck disable=SC2086
+      # shellcheck disable=SC2086,SC2094
       prompt_body "$agent_file" |
         CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="$BG_WAIT_CEILING_MS" \
         CI=true \

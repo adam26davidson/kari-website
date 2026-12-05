@@ -10,8 +10,9 @@
 # recent AND neither branch tip is recent AND no claimed issue was
 # updated inside the window AND no claude-descended process has its cwd
 # in the worktree. Everything else it prints — the dispatching tick's
-# log and trailer, uncommitted changes — is for the run summary and the
-# rescue step; none of it moves the verdict.
+# log (found by the claim line the playbook writes into it) and trailer,
+# uncommitted changes — is for the run summary and the rescue step; none
+# of it moves the verdict.
 #
 # The exit status is 0 whenever a verdict was printed (2 = usage error).
 # Read `verdict=`, not `$?`: the answer is the output, the way
@@ -245,7 +246,11 @@ fact uncommitted "$uncommitted"
 # The dispatching tick's log: newest log mentioning the branch. Its
 # trailer says how that tick ended — `none` means it was SIGKILLed (OOM)
 # or is still running. A usage/spend-limit death shows up as a non-zero
-# trailer with the message on the line above.
+# trailer with the message above it. The branch name gets into a log
+# through the "claim: agent/<slug>" line the issue-pipeline appends via
+# KARI_AUTOMATION_TICK_LOG before claiming (#322), and through the run
+# summary of a tick that finished. A playbook run by hand has no tick
+# log, so tick_log=none is expected there.
 tick_log=none
 tick_log_last=""
 tick_log_trailer=none
