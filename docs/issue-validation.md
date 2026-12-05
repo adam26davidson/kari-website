@@ -65,11 +65,15 @@ closed or already-claimed issues alone.
 
 - `VALIDATED`: eligible for normal readiness, priority, overlap, and
   planning checks. Include the validation comment URL in the assignment.
-- Other verdicts: do not implement. Add `needs-clarification` so future
-  ticks do not repeat the investigation. Leave closure/deduplication to
+- Other verdicts: do not implement. Add `needs-clarification` as the
+  first act once the validator returns, so future ticks do not repeat
+  the investigation. Leave closure/deduplication to
   normal grooming or human triage; cite evidence rather than silently
   deleting the finding. For an actual product decision, use the existing
   maintainer ask protocol.
+- A current non-`VALIDATED` verdict found without `needs-clarification`
+  (a tick died between the two) is reconciled by adding the label: no
+  new comment, no re-validation.
 - An interrupted/failed validation produces no approval. Defer and log
   the failure; do not add a human-blocking label for a model outage.
 

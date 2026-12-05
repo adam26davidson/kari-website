@@ -205,6 +205,19 @@ For each owned PR, in order:
    the fixes land. On a combined PR (several `Closes #N`), findings
    against one included issue are fixed in place the same way — never
    split the PR mid-flight.
+   If the review agent cannot be spawned or returns no verdict (a usage
+   limit on its tier, an aborted or failed Agent call), the gate did not
+   run: no label, no downgrade. Record that on the PR, since a green PR
+   that silently never merges is invisible anywhere but a local log:
+   comment `## Code review postponed` with this tick's UTC time, the
+   tier requested, the error as returned (one line), and that checks are
+   green and visual is settled so only the gate is outstanding. At most
+   one per head commit — skip it when the PR already has such a comment
+   newer than its head commit (`gh pr view <n> --json
+   commits,comments`; the fleet posts as the maintainer, so match the
+   heading, not the author). It is a record, not a marker: a later tick
+   attempts the gate as usual. Name the PR in the run summary every
+   tick it recurs.
 4. **Merge (serial):** the first PR that is green + visually settled +
    labeled `agent:reviewed` gets merged. The ordering below is
    load-bearing — do not reorder it:
@@ -488,7 +501,13 @@ hands over the kept branch and/or patch.
    proof of validation; its `ready` count only means label-eligible.
    For every agent-originated candidate (including old backlog items,
    `priority`, `bug`, tooling, and direct work), require a current
-   `## Issue validation` comment with verdict `VALIDATED`. Otherwise
+   `## Issue validation` comment with verdict `VALIDATED`. A candidate
+   whose current verdict is anything else but which lacks
+   `needs-clarification` is a half-applied result (a tick died between
+   the verdict and its label): add the label, post nothing, dispatch no
+   validation — it does not count toward the three below. "Current" is
+   judged by the doc's freshness rules; a later edit or comment that
+   changes the claims makes it unvalidated instead. Otherwise
    dispatch a fresh validation agent using
    `automation/templates/validation-brief.md`, ISSUE_LIST = the issue's
    full text and relevant comments. Use the validation model under
@@ -610,35 +629,53 @@ hands over the kept branch and/or patch.
    Otherwise defer all but one. A combined branch is one worker: one
    in-flight slot, not one per issue; one PR whose title names the
    theme; one worker that claims every included issue up front
-   (step 4). Combining couples their fates — a review finding on one
+   (step 6). Combining couples their fates — a review finding on one
    holds the whole PR — which is fine for small mechanical work and why
    behavioral changes never qualify.
-4. Immediately before each claim, re-read every included issue and its
-   validation: skip closed, newly claimed/blocked, or no-longer-validated
-   items. Every agent-originated member of a combined selection must
-   pass independently; reclaimed claims must pass too.
-   For each remaining selection: add the `in progress` label and comment
-   `Working on this in branch agent/<slug>` on EVERY issue it covers,
-   so other sessions see them all taken. Slug: kebab-case, short, from
-   the title or theme — EXCEPT when an issue in the selection carries a
-   `Claim released:` comment (step 6) naming a kept branch: then the
-   selection reuses that branch's slug, so the worker starts from the
-   kept work instead of orphaning it. If two issues in one selection
-   name different kept branches, do not combine them — dispatch one
-   under its kept slug and defer the other. Classify the work:
+4. Name and classify each selection — no GitHub writes yet. Slug:
+   kebab-case, short, from the title or theme — EXCEPT when an issue in
+   the selection carries a `Claim released:` comment (step 6) naming a
+   kept branch: then the selection reuses that branch's slug, so the
+   worker starts from the kept work instead of orphaning it. If two
+   issues in one selection name different kept branches, do not combine
+   them — dispatch one under its kept slug and defer the other. Classify
+   the work:
    - **direct** — scoped, well-specified, few files, established
      patterns. The worker plans for itself.
    - **plan-first** — cross-cutting, architectural, gnarly async/CSS/
      state, vague-but-ready specs, or anything touching both API and UI.
      Gets a planning pass before implementation.
-5. For each plan-first selection, first dispatch a plan agent with
-   `automation/templates/plan-brief.md` (ISSUE_LIST as below). It posts
-   the plan as a comment on the issue and returns it. If the issue
-   already carries an `## Implementation plan` comment from a previous
-   tick (e.g. a reclaimed stale claim, or a worker that died after
-   planning), reuse that instead of re-planning — unless issue comments
-   since then changed the requirements.
-6. Dispatch all selected workers in parallel with
+5. Plan BEFORE claiming: for each plan-first selection, dispatch a plan
+   agent with `automation/templates/plan-brief.md` (ISSUE_LIST as
+   below). It posts the plan as a comment on the issue and returns it.
+   If the issue already carries an `## Implementation plan` comment from
+   a previous tick (e.g. a reclaimed stale claim, or a worker that died
+   after planning), reuse that instead of re-planning — unless issue
+   comments since then changed the requirements. If the plan agent
+   cannot be spawned, fails, or returns no plan, nothing was claimed, so
+   there is nothing to release: drop that selection for this tick, say
+   so in the run summary, and continue step 3's walk to the next
+   candidate that is direct or already carries a reusable plan.
+6. Claim, then dispatch. Immediately before each claim, re-read every
+   included issue and its validation: skip closed, newly
+   claimed/blocked, or no-longer-validated items. Every agent-originated
+   member of a combined selection must pass independently; reclaimed
+   claims must pass too. Then, per selection and in this order:
+   1. Name the branch in this tick's own log, so a tick killed after
+      this point still leaves a record `claim-liveness.sh` can find
+      (`tick_log=`). The variable is unset when the playbook is run by
+      hand; the guard skips silently then.
+
+      ```sh
+      [ -n "${KARI_AUTOMATION_TICK_LOG:-}" ] &&
+        echo "claim: agent/<slug> (#N #M)" >>"$KARI_AUTOMATION_TICK_LOG"
+      ```
+   2. Add the `in progress` label and comment `Working on this in branch
+      agent/<slug>` on EVERY issue the selection covers, so other
+      sessions see them all taken.
+   3. Dispatch the worker, as below.
+
+   Dispatch all selected workers in parallel with
    `automation/templates/worker-brief.md`: ISSUE_LIST = full issue
    number(s), title(s), body/bodies, relevant comments, and the current
    validation comment URL for EACH agent-originated issue; SLUG = the
@@ -756,7 +793,9 @@ hands over the kept branch and/or patch.
    delete or report a non-`agent/*` branch.
 3. A worker that reported a blockage instead of a PR: remove the issue's
    `in progress` label so a future tick (or a human) can pick it up
-   after the blockage is resolved. A combined-branch worker that dropped
+   after the blockage is resolved. A worker whose Agent call failed
+   without reporting is not a blockage: it keeps its claim (see
+   "Dispatching subagents"). A combined-branch worker that dropped
    one item (contentious, or larger than it looked) and shipped the
    rest: confirm the dropped issue has lost `in progress` and that its
    PR body no longer says `Closes #N` for it — fix either if the worker
@@ -766,6 +805,10 @@ hands over the kept branch and/or patch.
    ownership-signal mismatches left for a human (Phase A), orphaned
    kept branches (step 2), anything skipped and why. This lands in the
    dispatcher's log for the human.
+   Include failed worker dispatches with their measured state, review
+   gates postponed (with PR numbers), plan-first selections dropped for
+   a failed plan, and `needs-clarification` labels reconciled onto
+   half-applied verdicts.
    Include validation results: issue numbers validated, held, or deferred
    (and why), plus how many new validations ran.
    Include an "Asked the maintainer:" line naming every ask issue sent
@@ -806,13 +849,40 @@ hands over the kept branch and/or patch.
   for a human and say so in the run summary.
 - **Usage limits:** if spawning a fable-tier subagent (validation, plan,
   or review) fails with a usage-limit error, POSTPONE that item to a
-  later tick
-  (note it in the run summary) — never downgrade planning or the review
+  later tick and leave GitHub saying so: a review → the `## Code review
+  postponed` comment (Phase A step 3); a plan → nothing to undo, since
+  nothing is claimed before its plan exists (Phase B step 5); a
+  validation → defer per `docs/issue-validation.md`. Note each in the
+  run summary — never downgrade planning or the review
   gate or issue validation to a smaller model to squeeze it in.
   Opus implementation of validated or human-requested work continues
   normally, whether already-planned or direct. If you are yourself
   running on the fallback model, still request the configured tiers for
   subagents — the limit may have reset since your tick started.
+- **A worker Agent call that returned failed, aborted, or without a
+  report** (a worker still running when your main turn ends is not this
+  case). The worker is dead, not "never ran": measure what it left
+  rather than describing it from the error text. Run `git fetch origin`,
+  then `automation/claim-liveness.sh <slug> <issues>` and read its facts
+  only — its `verdict=` will be `ALIVE` because `issue_<n>_recent` is
+  the claim comment you just wrote, and it does not govern this path —
+  plus both `git rev-list --count origin/main..` counts (local and
+  remote `agent/<slug>`, skipping a missing ref). If `open_pr` is a
+  number, Phase A owns the claim from the next tick. Then post ONE
+  comment on each claimed issue saying, in the pipeline's own words,
+  what was called and how it ended (e.g. "the worker's model request
+  stalled and was aborted", "the worker could not be started: usage
+  limit, HTTP 429") and the measured state: worktree, branch at each
+  ref with its commit count, `uncommitted=`, open PR. Never "interrupted
+  by the user" (a headless tick has no user), and never "no work
+  happened" unless the measurements show no worktree, no branch at
+  either ref and zero commits. Do NOT remove `in progress`, the
+  worktree or the branch: release and rescue stay with stale-claim
+  recovery on a later tick, under its conjunction. Do not re-dispatch
+  the slug this tick. Report the same measured state in the run
+  summary. A failed fix-agent call has nothing to release (the PR holds
+  the claim): report what the call returned and leave the PR for the
+  next tick.
 - Run independent subagents in parallel; anything touching the same PR
   or worktree runs serially.
 - WORKTREE_PATH for fix agents is `../kari-website-<slug>` relative to

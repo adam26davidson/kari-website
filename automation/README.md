@@ -65,7 +65,10 @@ Design and decisions:
   verdict, not the exit status. Every probe is read-only by design — a
   `git status` that refreshed the index would leave a fresh mtime and no
   claim would ever go stale again — and a probe that fails counts as
-  life, so a gh outage cannot release anything.
+  life, so a gh outage cannot release anything. Its corroborating
+  `tick_log=` finds the dispatching tick's log by the `claim:
+  agent/<slug>` line the playbook writes through
+  `KARI_AUTOMATION_TICK_LOG` before claiming (#322).
 - `dispatch-test.sh` — test harness for the dispatcher and
   `claim-liveness.sh`; runs in CI (the `shell-lint` job) and locally.
   Run it whenever either script changes.
@@ -271,7 +274,10 @@ Whatever the mode, a tick that creates a log finishes it with a
 routed through it, so a scope stop or a timer kill is recorded too.
 "Did the tick die, and how?" is then a test on the last line rather than
 a guess about what claude printed last; `claim-liveness.sh` reports it as
-`tick_log_trailer=`.
+`tick_log_trailer=`. The session is handed its log's path in
+`KARI_AUTOMATION_TICK_LOG`; the issue-pipeline appends a `claim:
+agent/<slug>` line through it before each claim, so even a tick killed
+before its run summary leaves a log that names the branches it claimed.
 
 ## Installation (systemd user timer)
 
@@ -550,6 +556,16 @@ the kept branch's slug and hands the material to the worker. The
 primary (see "Fallback model" below), and the playbook postpones
 stronger-tier subagent work (never silently downgrades it) until the
 limit window resets.
+
+Where a limit (or any failure) leaves no trace, the playbook writes one
+to GitHub: plan-first work is planned before it is claimed, so a refused
+plan strands nothing; a postponed review gate is recorded on the PR as
+a `## Code review postponed` comment (once per head commit, a record
+rather than a marker — later ticks still attempt the gate); a failed
+worker dispatch is recorded on its issues with the branch state the
+orchestrator measured, and left to stale-claim recovery for release; and
+a non-`VALIDATED` verdict whose `needs-clarification` label never landed
+gets the label on the next tick.
 
 ### Fallback model
 
