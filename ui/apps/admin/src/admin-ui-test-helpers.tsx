@@ -33,13 +33,23 @@ export function mockAdminUi(): AdminUiMock {
   };
 }
 
-/** Renders ui inside a mocked AdminUiContext and returns the mocks. */
+/**
+ * Renders ui inside a mocked AdminUiContext and returns the mocks. Like
+ * renderAdminPage, a render loop fails the test instead of hanging it.
+ */
 export function renderWithAdminUi(
   ui: React.ReactElement,
   adminUi: AdminUiMock = mockAdminUi(),
 ) {
-  const utils = render(
-    <AdminUiContext.Provider value={adminUi}>{ui}</AdminUiContext.Provider>,
+  const loopGuard = renderLoopGuard();
+  const utils = loopGuard.render(() =>
+    render(
+      <AdminUiContext.Provider value={adminUi}>
+        <Profiler id="admin-ui" onRender={loopGuard.onCommit}>
+          {ui}
+        </Profiler>
+      </AdminUiContext.Provider>,
+    ),
   );
   return { ...utils, adminUi };
 }
@@ -88,8 +98,9 @@ export function renderAdminPage(
     ],
     { initialEntries: [initialEntry] },
   );
-  const utils = render(<RouterProvider router={router} />);
-  loopGuard.check();
+  const utils = loopGuard.render(() =>
+    render(<RouterProvider router={router} />),
+  );
   return { ...utils, adminUi, router, subject };
 }
 
@@ -115,9 +126,12 @@ const realSetTimeout = globalThis.setTimeout;
  * — which page tests mock away. So the guard counts the page's commits
  * and resets the count whenever a macrotask gets to run; a loop never lets
  * one run. Past the limit it throws from the Profiler callback, which
- * React routes to the router's error boundary, unmounting the page and
- * ending the loop. The error is then rethrown where the test will see it:
- * straight after the initial render, or when the test finishes.
+ * React routes to the nearest error boundary — the router's, under
+ * renderAdminPage — unmounting the page and ending the loop. With no
+ * boundary (renderWithAdminUi) React unmounts the whole root and the
+ * throw surfaces straight out of `render()`/`act()`. Otherwise the error
+ * is rethrown where the test will see it: straight after the initial
+ * render, or when the test finishes.
  */
 function renderLoopGuard() {
   let commits = 0;
@@ -133,7 +147,22 @@ function renderLoopGuard() {
   };
   onTestFinished(check);
   return {
-    check,
+    /**
+     * Runs the initial render, then reports a loop it caught. A loop error
+     * that `render()` itself threw (no error boundary) is marked reported,
+     * so the test sees it once, not again when it finishes.
+     */
+    render<T>(renderTree: () => T): T {
+      let result: T;
+      try {
+        result = renderTree();
+      } catch (thrown) {
+        reported = thrown === error;
+        throw thrown;
+      }
+      check();
+      return result;
+    },
     onCommit() {
       if (!resetPending) {
         resetPending = true;
