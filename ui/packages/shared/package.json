@@ -16,7 +16,7 @@
     "./assets/*": "./src/assets/*"
   },
   "dependencies": {
-    "dompurify": "^3.4.18",
+    "dompurify": "^3.5.1",
     "uuid": "^14.0.3"
   },
   "peerDependencies": {
