@@ -30,6 +30,13 @@
 # from is kept under $STATE_DIR/usage/ (see record_usage) so spend can be
 # analysed rather than guessed at.
 #
+# The session is told its own log path in KARI_AUTOMATION_TICK_LOG (an
+# output to the session, not an override, so not in the list below).
+# The issue-pipeline appends a "claim: agent/<slug>" line through it
+# before claiming anything, so a tick killed mid-run still leaves a log
+# claim-liveness.sh can tie to the branch (#322). Both attempts of a
+# fallback retry share the one log.
+#
 # Env overrides (used by dispatch-test.sh):
 #   KARI_AUTOMATION_STATE_DIR   default ~/.local/state/kari-website-automation
 #   KARI_AUTOMATION_AGENTS_DIR  default <repo>/automation/agents
@@ -683,6 +690,9 @@ launch() { # launch <name> <model> <fallback> <agent-file> — backgrounded
     # for ~30 minutes grew five workers to V8's ~4 GB heap cap each and
     # OOMed the host (2026-08-21, #412/#415); the same code ran once in
     # 1.5 GB.
+    # KARI_AUTOMATION_TICK_LOG: see the header (#322). It hands over the
+    # log's path, not its contents, so SC2094 (read and write of one
+    # file in a pipeline) does not apply.
     # Unquoted ${var:+...} is deliberate: no flag at all when unset.
     # `|| rc=$?` rather than a bare status read: under set -e a failing
     # session would otherwise end the subshell here, before the reap.
@@ -705,10 +715,11 @@ launch() { # launch <name> <model> <fallback> <agent-file> — backgrounded
           --property=OOMPolicy=continue --property="MemoryMax=$MEMORY_MAX" --)
       fi
       rc=0
-      # shellcheck disable=SC2086
+      # shellcheck disable=SC2086,SC2094
       prompt_body "$agent_file" |
         CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="$BG_WAIT_CEILING_MS" \
         CI=true \
+        KARI_AUTOMATION_TICK_LOG="$log" \
         "${scope[@]}" "${inhibit[@]}" "$CLAUDE_BIN" -p \
           --dangerously-skip-permissions \
           --output-format json \
