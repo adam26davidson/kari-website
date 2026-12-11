@@ -22,7 +22,10 @@ describe("guardedHosts", () => {
 
   it("keeps a port and skips unset or relative values", () => {
     expect(
-      guardedHosts({ VITE_API_URL: "http://api.example:8080/v1", VITE_S3_URL: "/s3" }),
+      guardedHosts({
+        VITE_API_URL: "http://api.example:8080/v1",
+        VITE_S3_URL: "/s3",
+      }),
     ).toEqual(new Set(["api.example:8080"]));
     expect(guardedHosts({})).toEqual(new Set());
   });
@@ -98,9 +101,12 @@ describe("the installed guard", () => {
   // The proof the guard fails the TEST, not just the fetch: setup.ts's
   // afterEach throws for the swallowed call, and `it.fails` passes only
   // because that failure happened.
-  it.fails("fails a test whose swallowed fetch reached a guarded host", async () => {
-    await fetch(`${API}/haiku`).catch(() => undefined);
-  });
+  it.fails(
+    "fails a test whose swallowed fetch reached a guarded host",
+    async () => {
+      await fetch(`${API}/haiku`).catch(() => undefined);
+    },
+  );
 
   it("stays out of the way of a stubbed fetch", async () => {
     const stub = vi.fn().mockResolvedValue(new Response("{}"));

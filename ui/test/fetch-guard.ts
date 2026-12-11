@@ -110,8 +110,8 @@ export function violationError(violations: string[]): Error {
   return new Error(
     `This test made ${violations.length} real fetch(es) to a configured ` +
       "API/S3 host. Unit tests must stub the service (vi.mock) or the " +
-      "global fetch (mockFetchOnce / vi.stubGlobal) -- see the network " +
-      "section of docs/testing.md. Blocked:\n  " +
+      'global fetch (mockFetchOnce / vi.stubGlobal) -- see "No real ' +
+      'network in unit tests" in docs/testing.md. Blocked:\n  ' +
       violations.join("\n  "),
   );
 }
@@ -135,18 +135,18 @@ export function installFetchGuard(): void {
 }
 
 /**
- * Throws (failing the current test or hook) if any guarded fetch happened
- * since the last check. Called from setup.ts's afterEach and afterAll.
- */
-export function assertNoGuardedFetches(): void {
-  const violations = installed?.takeViolations() ?? [];
-  if (violations.length > 0) throw violationError(violations);
-}
-
-/**
  * Returns and forgets the installed guard's pending violations, for the
  * guard's own tests to assert on a violation without failing.
  */
 export function takeGuardedFetches(): string[] {
   return installed?.takeViolations() ?? [];
+}
+
+/**
+ * Throws (failing the current test or hook) if any guarded fetch happened
+ * since the last check. Called from setup.ts's afterEach and afterAll.
+ */
+export function assertNoGuardedFetches(): void {
+  const violations = takeGuardedFetches();
+  if (violations.length > 0) throw violationError(violations);
 }

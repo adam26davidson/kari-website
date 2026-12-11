@@ -62,10 +62,7 @@ export default defineConfig({
           name: "unit",
           environment: "jsdom",
           setupFiles: ["./test/setup.ts"],
-          include: [
-            "{apps,packages}/*/src/**/*.test.{ts,tsx}",
-            setupTests,
-          ],
+          include: ["{apps,packages}/*/src/**/*.test.{ts,tsx}", setupTests],
           // Playwright specs live in e2e/ and must not be run by Vitest.
           // Config tests are excluded here because the "config" project
           // below owns them.
