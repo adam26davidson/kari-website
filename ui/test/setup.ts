@@ -1,8 +1,16 @@
 // Global test setup: adds jest-dom matchers (toBeInTheDocument, etc.) and
 // resets any per-test mocks/spies between tests.
 import "@testing-library/jest-dom/vitest";
-import { afterEach, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { assertNoGuardedFetches, installFetchGuard } from "./fetch-guard";
+
+// No unit test may really fetch from the configured API/S3 hosts (#360):
+// the guard blocks such a fetch, and the checks below fail the test that
+// made it even when the code under test swallowed the rejection. A fetch
+// that lands after the file's last test fails the file in afterAll.
+installFetchGuard();
+afterAll(assertNoGuardedFetches);
 
 // jsdom implements neither object-URL function; browsers have both. Polyfill
 // them once here so components (e.g. PhotoPicker) can call them plainly and
@@ -82,4 +90,5 @@ afterEach(() => {
   // object-URL polyfill above depends on.
   vi.resetAllMocks();
   vi.restoreAllMocks();
+  assertNoGuardedFetches();
 });
