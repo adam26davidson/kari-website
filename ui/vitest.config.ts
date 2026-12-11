@@ -26,7 +26,13 @@ import react from "@vitejs/plugin-react-swc";
 //   invariants, which read stylesheets from BOTH apps. They drive real tool
 //   APIs or the filesystem and never touch the DOM, so standing up a jsdom
 //   environment and the DOM test setup for them is pure overhead.
-const configTests = "test/**/*.test.ts";
+//
+// `test/` itself holds the unit project's setup (setup.ts, plus the fetch
+// guard it installs, #360); that guard's own tests sit beside it, directly
+// in `test/`, and run in "unit" because what they prove is how the guard
+// behaves under setup.ts. Everything in a subdirectory is "config".
+const configTests = "test/*/**/*.test.ts";
+const setupTests = "test/*.test.ts";
 
 // Shared by both projects so a test reads the same way wherever it lives.
 const shared = {
@@ -56,7 +62,7 @@ export default defineConfig({
           name: "unit",
           environment: "jsdom",
           setupFiles: ["./test/setup.ts"],
-          include: ["{apps,packages}/*/src/**/*.test.{ts,tsx}"],
+          include: ["{apps,packages}/*/src/**/*.test.{ts,tsx}", setupTests],
           // Playwright specs live in e2e/ and must not be run by Vitest.
           // Config tests are excluded here because the "config" project
           // below owns them.
