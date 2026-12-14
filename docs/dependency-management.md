@@ -68,3 +68,17 @@ npx --yes --package renovate@latest renovate-config-validator renovate.json
 A bare `--package renovate` can resolve a stale cached major that rejects
 current config keys (a renovate 37 in the npx cache rejected
 `managerFilePatterns`).
+
+A successful run first prints `WARN: RE2 not usable, falling back to
+RegExp` and about 20 lines of `Cannot find module
+'./build/Release/re2.node'` stack. That is expected: npm skips install
+scripts for the npx cache install too, so renovate's native `re2`
+dependency is never built (the `allowScripts` list above only covers
+`ui/`). Judge the run by the exit code and the closing `INFO: Config
+validated successfully` line, not by the stack. The one real caveat is
+the one the warning states: regex validation runs on JavaScript's
+`RegExp`, not RE2, so a pattern in the `customType: "regex"` manager
+that RE2 would reject can still pass here. If you changed one of those
+patterns, keep it to syntax both engines accept (no lookarounds or
+backreferences). Don't make the warning go away by letting the script
+run — the rule under "Install scripts" applies here as well.
