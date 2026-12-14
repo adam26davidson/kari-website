@@ -41,7 +41,8 @@ const RESERVE = (() => {
   );
   if (!root) throw new Error(`no :root rule in ${ADMIN_CSS}`);
   const value = declaration(root.block, "--admin-helper-reserve");
-  if (!value) throw new Error(`${ADMIN_CSS} declares no --admin-helper-reserve`);
+  if (!value)
+    throw new Error(`${ADMIN_CSS} declares no --admin-helper-reserve`);
   return { value, px: Number.parseFloat(value) };
 })();
 

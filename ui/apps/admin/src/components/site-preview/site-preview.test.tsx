@@ -24,8 +24,7 @@ const renderPreview = (value: PreviewOverrides = overrides) =>
     />,
   );
 
-const frame = () =>
-  screen.getByTitle(PREVIEW_FRAME_TITLE) as HTMLIFrameElement;
+const frame = () => screen.getByTitle(PREVIEW_FRAME_TITLE) as HTMLIFrameElement;
 
 /** The box whose width decides how far the frame is scaled down. */
 const stage = () => frame().parentElement!.parentElement!;
@@ -152,9 +151,7 @@ describe("SitePreview's live updates", () => {
     post.mockClear();
 
     const typed = { homePage: { ...homePage, blurb: "draft wordsy" } };
-    rerender(
-      <SitePreview path="/" description="desc" overrides={typed} />,
-    );
+    rerender(<SitePreview path="/" description="desc" overrides={typed} />);
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -219,9 +216,10 @@ describe("SitePreview's width toggle", () => {
 
   it("starts on Computer, at a real computer's width", () => {
     renderPreview();
-    expect(
-      screen.getByRole("button", { name: "Computer" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Computer" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(frame().style.width).toBe("1280px");
   });
 

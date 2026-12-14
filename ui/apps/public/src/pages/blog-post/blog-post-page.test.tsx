@@ -79,9 +79,7 @@ describe("BlogPostPage", () => {
 
     renderAt("/blog/post-1");
 
-    expect(
-      await screen.findByText("Failed to load post."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Failed to load post.")).toBeInTheDocument();
     expect(screen.getByText("Retry")).toBeInTheDocument();
   });
 });

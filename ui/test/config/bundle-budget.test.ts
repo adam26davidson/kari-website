@@ -90,9 +90,9 @@ describe("bundleBudget", () => {
   });
 
   it("accepts a chunk sitting exactly on its budget", () => {
-    expect(
-      messageFrom(() => check({ index: 3 }, [chunk("index", 3)])),
-    ).toBe("");
+    expect(messageFrom(() => check({ index: 3 }, [chunk("index", 3)]))).toBe(
+      "",
+    );
   });
 
   it("rejects an oversized chunk, naming it with both sizes", () => {

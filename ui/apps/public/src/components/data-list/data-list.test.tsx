@@ -34,9 +34,7 @@ describe("DataList", () => {
 
   it("separates items but not after the last", () => {
     const { container } = renderList();
-    const separators = container.querySelectorAll(
-      ".data-list-item-separator",
-    );
+    const separators = container.querySelectorAll(".data-list-item-separator");
     expect(separators).toHaveLength(1);
   });
 

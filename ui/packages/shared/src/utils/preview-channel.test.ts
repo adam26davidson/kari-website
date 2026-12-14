@@ -42,7 +42,9 @@ describe("isPreviewOverridesMessage", () => {
   it("accepts an overrides message", () => {
     const message = {
       type: PREVIEW_OVERRIDES,
-      overrides: { homePage: { photo: "kari.jpg", blurb: "", photoFile: null } },
+      overrides: {
+        homePage: { photo: "kari.jpg", blurb: "", photoFile: null },
+      },
     };
     expect(isPreviewOverridesMessage(message)).toBe(true);
   });

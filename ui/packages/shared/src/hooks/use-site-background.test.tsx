@@ -28,7 +28,9 @@ afterEach(() => {
   for (const property of [...HEADER_COLOR_PROPERTIES, ...FONT_PROPERTIES]) {
     document.body.style.removeProperty(property);
   }
-  for (const link of document.head.querySelectorAll("link[data-font-pairing]")) {
+  for (const link of document.head.querySelectorAll(
+    "link[data-font-pairing]",
+  )) {
     link.remove();
   }
   vi.unstubAllGlobals();
@@ -254,9 +256,7 @@ describe("useSiteBackground header colours", () => {
 
     renderHook(() => useSiteBackground());
 
-    await waitFor(() =>
-      expect(headerColors()).toEqual(["#102030cc", "", ""]),
-    );
+    await waitFor(() => expect(headerColors()).toEqual(["#102030cc", "", ""]));
   });
 
   it("ignores a value that is not a hex colour", async () => {
@@ -422,7 +422,9 @@ describe("useSiteBackground fonts", () => {
       fontPairing: "shippori",
     });
 
-    const { unmount } = renderHook(() => useSiteBackground({ applyFonts: true }));
+    const { unmount } = renderHook(() =>
+      useSiteBackground({ applyFonts: true }),
+    );
     await waitFor(() => expect(fontProperties()[0]).toBe(SHIPPORI.bodyFamily));
 
     unmount();

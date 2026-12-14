@@ -46,9 +46,10 @@ describe("DeployStatusService.getLatestProdDeploy", () => {
     const fetchMock = mockFetchSequence([
       { ok: true, json: async () => ({ sha: "aaa1111" }) },
     ]);
-    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual(
-      { kind: "found", sha: "aaa1111" },
-    );
+    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual({
+      kind: "found",
+      sha: "aaa1111",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(PROD_VERSION_URL);
   });
@@ -61,9 +62,10 @@ describe("DeployStatusService.getLatestProdDeploy", () => {
       { ok: true, json: async () => [deployment("aaa1111", 1)] },
       { ok: true, json: async () => [{ state: "success" }] },
     ]);
-    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual(
-      { kind: "found", sha: "aaa1111" },
-    );
+    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual({
+      kind: "found",
+      sha: "aaa1111",
+    });
     expect(fetchMock).toHaveBeenNthCalledWith(1, PROD_VERSION_URL);
     expect(fetchMock).toHaveBeenNthCalledWith(2, DEPLOYMENTS_URL);
   });
@@ -74,9 +76,10 @@ describe("DeployStatusService.getLatestProdDeploy", () => {
       { ok: true, json: async () => [deployment("aaa1111", 1)] },
       { ok: true, json: async () => [{ state: "success" }] },
     ]);
-    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual(
-      { kind: "found", sha: "aaa1111" },
-    );
+    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual({
+      kind: "found",
+      sha: "aaa1111",
+    });
   });
 
   it("falls back when the version request fails at the network level", async () => {
@@ -91,9 +94,10 @@ describe("DeployStatusService.getLatestProdDeploy", () => {
       json: async () => [{ state: "success" }],
     });
     vi.stubGlobal("fetch", fetchMock);
-    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual(
-      { kind: "found", sha: "aaa1111" },
-    );
+    await expect(DeployStatusService.getLatestProdDeploy()).resolves.toEqual({
+      kind: "found",
+      sha: "aaa1111",
+    });
   });
 
   it("returns the sha of the newest deployment with a success status", async () => {
@@ -118,10 +122,16 @@ describe("DeployStatusService.getLatestProdDeploy", () => {
       prodVersionUnavailable,
       {
         ok: true,
-        json: async () => [deployment("failedsha", 3), deployment("goodsha", 2)],
+        json: async () => [
+          deployment("failedsha", 3),
+          deployment("goodsha", 2),
+        ],
       },
       // newest deployment: rejected/failed, never succeeded
-      { ok: true, json: async () => [{ state: "failure" }, { state: "in_progress" }] },
+      {
+        ok: true,
+        json: async () => [{ state: "failure" }, { state: "in_progress" }],
+      },
       // older deployment: succeeded
       { ok: true, json: async () => [{ state: "success" }] },
     ]);
@@ -230,8 +240,7 @@ describe("DeployStatusService.getPendingCommits", () => {
             {
               sha: "c1c1c1c1c1c1c1c1",
               commit: {
-                message:
-                  "Fix header overflow (#226)\n\nLonger body text here.",
+                message: "Fix header overflow (#226)\n\nLonger body text here.",
                 committer: { date: "2026-08-10T10:00:00Z" },
                 author: { date: "2026-08-09T09:00:00Z" },
               },

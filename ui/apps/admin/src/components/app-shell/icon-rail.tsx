@@ -49,7 +49,10 @@ export function IconRail({ pages }: { pages: readonly AdminPage[] }) {
       </nav>
       <a
         href="/"
-        className={cn(RAIL_PILL, "mt-auto text-accent hover:bg-sidebar-accent/60")}
+        className={cn(
+          RAIL_PILL,
+          "mt-auto text-accent hover:bg-sidebar-accent/60",
+        )}
       >
         <ArrowUpRight className="size-[18px] shrink-0" strokeWidth={1.75} />
         <span>See your site</span>

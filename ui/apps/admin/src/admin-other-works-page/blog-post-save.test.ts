@@ -313,13 +313,13 @@ describe("saveBlogPost transaction outcomes", () => {
     // Each upload reports half-way and then all-sent, as the real XHR
     // upload would, so the overlay's words can be read back.
     const narratingUpload = (deps: BlogPostSaveDeps) =>
-      vi.mocked(deps.uploadImage).mockImplementation(
-        async (_file, _published, _token, onProgress) => {
+      vi
+        .mocked(deps.uploadImage)
+        .mockImplementation(async (_file, _published, _token, onProgress) => {
           onProgress?.(0.5);
           onProgress?.(1);
           return "uploaded.png";
-        },
-      );
+        });
 
     it("counts the photos on the overlay when a save sends several", async () => {
       const deps = makeDeps();

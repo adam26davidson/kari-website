@@ -74,9 +74,7 @@ describe("App", () => {
     renderApp("/");
     const main = screen.getByRole("main");
     expect(main).toHaveClass("content");
-    expect(
-      await within(main).findByText("Home page stub"),
-    ).toBeInTheDocument();
+    expect(await within(main).findByText("Home page stub")).toBeInTheDocument();
     expect(screen.getAllByRole("banner")).toHaveLength(1);
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
     expect(within(main).queryByRole("navigation")).toBeNull();

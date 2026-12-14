@@ -51,9 +51,7 @@ describe("HaigaPage", () => {
     await userEvent.click(await screen.findByText("Retry"));
 
     expect(await screen.findByText("kari haiga")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Failed to load haiga."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Failed to load haiga.")).not.toBeInTheDocument();
     expect(HaigaService.getListFromS3).toHaveBeenCalledTimes(2);
   });
 

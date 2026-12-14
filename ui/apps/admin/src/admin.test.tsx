@@ -76,9 +76,9 @@ afterEach(() => {
 
 /** The workshop nav, which is the shell's only list of sections. */
 const sectionLinks = () =>
-  within(screen.getByRole("navigation", { name: "Your workshop" })).getAllByRole(
-    "link",
-  );
+  within(
+    screen.getByRole("navigation", { name: "Your workshop" }),
+  ).getAllByRole("link");
 
 describe("Admin authentication gating", () => {
   it("offers login when unauthenticated", () => {

@@ -23,7 +23,9 @@ test("app does not crash into a blank page", async ({ page }) => {
   await expect(root).not.toBeEmpty();
 });
 
-test("navigating to the haiku route keeps the app mounted", async ({ page }) => {
+test("navigating to the haiku route keeps the app mounted", async ({
+  page,
+}) => {
   await page.goto("/haiku");
   await expect(page.getByText("Kari Davidson")).toBeVisible();
   await expect(page.locator("#root")).not.toBeEmpty();

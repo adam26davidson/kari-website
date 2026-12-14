@@ -144,9 +144,7 @@ describe("PublicListPage with a preview draft", () => {
       </div>
     );
     const utils = render(ui(draft));
-    const scroller = utils.container.querySelector(
-      ".scroller",
-    ) as HTMLElement;
+    const scroller = utils.container.querySelector(".scroller") as HTMLElement;
     scroller.scrollTop = 40;
     return {
       ...utils,

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  INDEX_CSS,
-  RULES,
-  declarations,
-  indexRule,
-  label,
-} from "./css-rules";
+import { INDEX_CSS, RULES, declarations, indexRule, label } from "./css-rules";
 
 // The mobile double-scroll bug (#558).
 //

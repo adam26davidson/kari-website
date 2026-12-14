@@ -58,8 +58,8 @@ describe("reduced motion", () => {
     expect(gated.map(label)).toHaveLength(1);
     const decls = declarations(gated[0].block);
     expect(decls).toContainEqual({ property: "opacity", value: "0" });
-    expect(
-      decls.find((decl) => decl.property === "animation")?.value,
-    ).toMatch(/^fadeIn\b/);
+    expect(decls.find((decl) => decl.property === "animation")?.value).toMatch(
+      /^fadeIn\b/,
+    );
   });
 });

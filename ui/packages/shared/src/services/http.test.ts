@@ -51,9 +51,9 @@ describe("authorizedFetch", () => {
     const fetchMock = mockFetchOnce({ ok: true });
     getToken.mockRejectedValue(new Error("login required"));
 
-    await expect(
-      authorizedFetch("https://x.test/a", getToken),
-    ).rejects.toThrow("login required");
+    await expect(authorizedFetch("https://x.test/a", getToken)).rejects.toThrow(
+      "login required",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

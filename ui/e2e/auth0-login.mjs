@@ -23,9 +23,7 @@ function escapeRegex(value) {
  * @param {{ baseUrl: string, username: string, password: string }} options
  */
 export async function loginAsAdmin(page, { baseUrl, username, password }) {
-  const returnUrl = new RegExp(
-    `${escapeRegex(new URL(baseUrl).host)}/admin`,
-  );
+  const returnUrl = new RegExp(`${escapeRegex(new URL(baseUrl).host)}/admin`);
 
   await page.goto(`${baseUrl}/admin`);
   await page.locator(".admin-button", { hasText: "Log In" }).click();
@@ -73,7 +71,12 @@ export async function loginAsAdmin(page, { baseUrl, username, password }) {
     // login failure. Surface Auth0's own error message when there is one —
     // "Wrong email or password" here means the E2E_AUTH0_* credentials don't
     // match a user in the tenant, which no code change can fix.
-    if (!(await consentAccept.first().isVisible().catch(() => false))) {
+    if (
+      !(await consentAccept
+        .first()
+        .isVisible()
+        .catch(() => false))
+    ) {
       const bodyText = await page
         .locator("body")
         .innerText()

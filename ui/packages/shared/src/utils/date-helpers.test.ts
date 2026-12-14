@@ -1,8 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import {
-  applyTimeZone,
-  restoreHostTimeZoneAfterEach,
-} from "../test/timezone";
+import { applyTimeZone, restoreHostTimeZoneAfterEach } from "../test/timezone";
 import {
   formatPostDate,
   toDateInputValue,
@@ -184,13 +181,13 @@ describe("toDateInputValue", () => {
     expect(toDateInputValue("2026-03-05T12:00:00.000Z")).toBe("2026-03-05");
   });
 
-  it("yields \"\" for a malformed stored date rather than throwing", () => {
+  it('yields "" for a malformed stored date rather than throwing', () => {
     // An Invalid Date's toISOString() throws, which would take the whole
     // editor down on one corrupted record (#154).
     expect(toDateInputValue("not-a-date")).toBe("");
   });
 
-  it("yields \"\" for a cleared input value", () => {
+  it('yields "" for a cleared input value', () => {
     expect(toDateInputValue("")).toBe("");
   });
 

@@ -4,13 +4,13 @@ import { userEvent } from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { HttpError } from "@kari/shared/services/http-error";
 import { AssistantWidget } from "./assistant-widget";
-import {
-  PUBLIC_ISSUE_NOTE,
-  WRITE_UP_HEADING,
-} from "./assistant-draft-card";
+import { PUBLIC_ISSUE_NOTE, WRITE_UP_HEADING } from "./assistant-draft-card";
 import { AssistantProvider } from "./assistant-provider";
 import { useAssistantSubject } from "./use-assistant-subject";
-import { SESSION_ID_LOCAL_STORAGE_KEY, type StorageLike } from "./use-assistant-session";
+import {
+  SESSION_ID_LOCAL_STORAGE_KEY,
+  type StorageLike,
+} from "./use-assistant-session";
 import { mockAdminGetToken as getToken } from "../hooks/mock-admin-token";
 
 const { service } = vi.hoisted(() => ({
@@ -29,9 +29,7 @@ vi.mock("@kari/shared/services/assistant", () => ({
 }));
 // The shared double keeps the getter stable across renders, which the
 // session hook relies on: it has the getter in an effect's dependencies.
-vi.mock("../hooks/use-admin-token", () =>
-  import("../hooks/mock-admin-token"),
-);
+vi.mock("../hooks/use-admin-token", () => import("../hooks/mock-admin-token"));
 
 beforeAll(() => {
   // jsdom lays nothing out and has no scrollIntoView; the panel calls it to
@@ -366,7 +364,9 @@ describe("AssistantWidget", () => {
       turnsRemaining: 30,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
 
     expect(
@@ -529,7 +529,9 @@ describe("AssistantWidget", () => {
       draft: null,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
 
     // The card shows what she needs to judge it by, and asks.
@@ -577,7 +579,9 @@ describe("AssistantWidget", () => {
       },
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
 
     expect(
@@ -599,7 +603,9 @@ describe("AssistantWidget", () => {
       draft: DRAFT,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
 
@@ -629,7 +635,9 @@ describe("AssistantWidget", () => {
       }),
     );
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -694,7 +702,9 @@ describe("AssistantWidget", () => {
       draft: rewritten,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -723,7 +733,9 @@ describe("AssistantWidget", () => {
     });
     service.sendMessage.mockRejectedValue(new Error("offline"));
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -758,7 +770,9 @@ describe("AssistantWidget", () => {
       draft: null,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
 
@@ -781,7 +795,9 @@ describe("AssistantWidget", () => {
     });
     service.fileIssue.mockRejectedValue(new HttpError("no", 503));
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
     await userEvent.click(
@@ -817,7 +833,9 @@ describe("AssistantWidget", () => {
       }),
     );
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
     await screen.findByText(DRAFT.title);
 
@@ -863,7 +881,9 @@ describe("AssistantWidget", () => {
       draft: DRAFT,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
 
     expect(await screen.findByText(DRAFT.title)).toBeInTheDocument();
@@ -890,7 +910,9 @@ describe("AssistantWidget", () => {
       turnsRemaining: 30,
     });
 
-    renderWidget({ storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }) });
+    renderWidget({
+      storage: fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    });
     await openPanel();
 
     // Rendered as separate lines rather than run together into one

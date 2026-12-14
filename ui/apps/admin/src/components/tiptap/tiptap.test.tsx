@@ -69,13 +69,11 @@ afterEach(() => {
 
 // Toolbar buttons carry a human-facing aria-label, so they can be looked
 // up through their accessible name.
-const getButton = (name: string) =>
-  screen.getByRole("button", { name });
+const getButton = (name: string) => screen.getByRole("button", { name });
 
 // The link panel's input is the only named textbox; the editor itself is a
 // contenteditable textbox with no accessible name.
-const getLinkInput = () =>
-  screen.getByRole("textbox", { name: "link url" });
+const getLinkInput = () => screen.getByRole("textbox", { name: "link url" });
 const queryLinkInput = () =>
   screen.queryByRole("textbox", { name: "link url" });
 
@@ -87,7 +85,7 @@ const renderTiptap = (content = "<p>hello</p>") => {
       content={content}
       setContent={setContent}
       onAddImage={onAddImage}
-    />
+    />,
   );
   return { container, setContent, onAddImage };
 };
@@ -150,7 +148,9 @@ describe("Tiptap toolbar", () => {
     // matches and the select falls back to no selection
     renderTiptap("<pre><code>const x = 1;</code></pre>");
 
-    expect(screen.getByRole("combobox", { name: "text style" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "text style" })).toHaveValue(
+      "",
+    );
   });
 
   it("draws the text-style select itself instead of wearing OS chrome", () => {
@@ -178,11 +178,11 @@ describe("Tiptap toolbar", () => {
     for (const button of toolbarButtons(container)) {
       expect(button).toHaveAttribute("aria-label");
       expect(button.getAttribute("title")).toBe(
-        button.getAttribute("aria-label")
+        button.getAttribute("aria-label"),
       );
     }
     expect(
-      screen.getByRole("combobox", { name: "text style" })
+      screen.getByRole("combobox", { name: "text style" }),
     ).toBeInTheDocument();
   });
 
@@ -193,7 +193,7 @@ describe("Tiptap toolbar", () => {
     const { container } = renderTiptap();
 
     const names = toolbarButtons(container).map((button) =>
-      button.getAttribute("aria-label")
+      button.getAttribute("aria-label"),
     );
 
     // The board's order (`WorksEditor.png`): what the words look like,
@@ -218,7 +218,7 @@ describe("Tiptap toolbar", () => {
     renderTiptap();
     const messages = warn.mock.calls.map((call) => call.join(" "));
     expect(
-      messages.filter((m) => m.includes("Duplicate extension names"))
+      messages.filter((m) => m.includes("Duplicate extension names")),
     ).toEqual([]);
   });
 
@@ -238,7 +238,7 @@ describe("Tiptap toolbar", () => {
       expect(button).toHaveAttribute("aria-pressed", "true");
       await user.click(button);
       expect(button).toHaveAttribute("aria-pressed", "false");
-    }
+    },
   );
 
   it("leaves aria-pressed off the buttons that are not toggles", async () => {
@@ -271,7 +271,7 @@ describe("Tiptap toolbar", () => {
     // semicolon; Tiptap 2 did not. Cosmetic in the stored HTML, and the
     // public site's renderer is indifferent to it.
     expect(setContent).toHaveBeenCalledWith(
-      '<p style="text-align: center;">hello</p>'
+      '<p style="text-align: center;">hello</p>',
     );
 
     await user.click(left);
@@ -288,14 +288,14 @@ describe("Tiptap toolbar", () => {
     await user.click(getButton("Bulleted list"));
     expect(getButton("Bulleted list")).toHaveAttribute("aria-pressed", "true");
     expect(setContent).toHaveBeenLastCalledWith(
-      "<ul><li><p>hello</p></li></ul><p></p>"
+      "<ul><li><p>hello</p></li></ul><p></p>",
     );
 
     await user.click(getButton("Numbered list"));
     expect(getButton("Numbered list")).toHaveAttribute("aria-pressed", "true");
     expect(getButton("Bulleted list")).toHaveAttribute("aria-pressed", "false");
     expect(setContent).toHaveBeenLastCalledWith(
-      "<ol><li><p>hello</p></li></ol><p></p>"
+      "<ol><li><p>hello</p></li></ol><p></p>",
     );
   });
 
@@ -327,7 +327,7 @@ describe("Tiptap toolbar", () => {
     // records the call and silences it.
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const { container } = renderTiptap(
-      '<p><a href="https://x.test/">hello</a></p>'
+      '<p><a href="https://x.test/">hello</a></p>',
     );
     const view = getEditor().view;
     const anchor = container.querySelector(".editor a");
@@ -336,7 +336,7 @@ describe("Tiptap toolbar", () => {
     const event = new MouseEvent("click", { button: 0, bubbles: true });
     Object.defineProperty(event, "target", { value: anchor });
     const handled = view.someProp("handleClick", (handler) =>
-      handler(view, 1, event)
+      handler(view, 1, event),
     );
 
     expect(open).not.toHaveBeenCalled();
@@ -346,7 +346,7 @@ describe("Tiptap toolbar", () => {
 
   it("keeps target=_blank on stored links so published posts open in a new tab", () => {
     const { container } = renderTiptap(
-      '<p><a href="https://x.test/">hello</a></p>'
+      '<p><a href="https://x.test/">hello</a></p>',
     );
     const anchor = container.querySelector(".editor a");
 
@@ -357,14 +357,23 @@ describe("Tiptap toolbar", () => {
     const user = userEvent.setup();
     renderTiptap();
 
-    expect(getButton("Add or edit a link")).toHaveAttribute("aria-expanded", "false");
+    expect(getButton("Add or edit a link")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     await user.click(getButton("Add or edit a link"));
     expect(getLinkInput()).toBeInTheDocument();
-    expect(getButton("Add or edit a link")).toHaveAttribute("aria-expanded", "true");
+    expect(getButton("Add or edit a link")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
 
     await user.click(getButton("Add or edit a link"));
     expect(queryLinkInput()).toBeNull();
-    expect(getButton("Add or edit a link")).toHaveAttribute("aria-expanded", "false");
+    expect(getButton("Add or edit a link")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 
   it("prefills the panel with the current link's href", async () => {
@@ -386,7 +395,7 @@ describe("Tiptap toolbar", () => {
   it("applies a typed url as a link", async () => {
     const user = userEvent.setup();
     const { setContent } = renderTiptap(
-      '<p><a href="https://old.test/">hello</a></p>'
+      '<p><a href="https://old.test/">hello</a></p>',
     );
 
     await user.click(getButton("Add or edit a link"));
@@ -395,7 +404,7 @@ describe("Tiptap toolbar", () => {
     await user.click(getButton("apply"));
 
     expect(setContent).toHaveBeenLastCalledWith(
-      expect.stringContaining('href="https://example.com"')
+      expect.stringContaining('href="https://example.com"'),
     );
     expect(queryLinkInput()).toBeNull();
   });
@@ -403,7 +412,7 @@ describe("Tiptap toolbar", () => {
   it("submits the panel with Enter", async () => {
     const user = userEvent.setup();
     const { setContent } = renderTiptap(
-      '<p><a href="https://old.test/">hello</a></p>'
+      '<p><a href="https://old.test/">hello</a></p>',
     );
 
     await user.click(getButton("Add or edit a link"));
@@ -411,7 +420,7 @@ describe("Tiptap toolbar", () => {
     await user.type(getLinkInput(), "https://enter.test/{Enter}");
 
     expect(setContent).toHaveBeenLastCalledWith(
-      expect.stringContaining('href="https://enter.test/"')
+      expect.stringContaining('href="https://enter.test/"'),
     );
     expect(queryLinkInput()).toBeNull();
   });
@@ -419,7 +428,7 @@ describe("Tiptap toolbar", () => {
   it("removes the link when the panel is submitted empty", async () => {
     const user = userEvent.setup();
     const { setContent } = renderTiptap(
-      '<p><a href="https://x.test/">hello</a></p>'
+      '<p><a href="https://x.test/">hello</a></p>',
     );
 
     await user.click(getButton("Add or edit a link"));
@@ -459,7 +468,7 @@ describe("Tiptap toolbar", () => {
     // The panel is still open, so the refusal can be corrected in place.
     expect(getButton("Add or edit a link")).toHaveAttribute(
       "aria-expanded",
-      "true"
+      "true",
     );
   });
 
@@ -477,7 +486,7 @@ describe("Tiptap toolbar", () => {
     await user.click(getButton("apply"));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /this block cannot hold a link/
+      /this block cannot hold a link/,
     );
     expect(getLinkInput()).toHaveValue("https://example.com");
     expect(setContent).not.toHaveBeenCalled();
@@ -544,8 +553,8 @@ describe("Tiptap toolbar", () => {
     // (admin-other-works-page matches pending files against it)
     await waitFor(() =>
       expect(setContent).toHaveBeenCalledWith(
-        expect.stringContaining(`title="${id}"`)
-      )
+        expect.stringContaining(`title="${id}"`),
+      ),
     );
     const html = setContent.mock.calls.at(-1)?.[0] as string;
     expect(html).toContain('src="data:image/png;base64');
@@ -619,7 +628,7 @@ describe("Tiptap toolbar", () => {
     await user.click(getButton("Numbered list"));
 
     expect(setContent).toHaveBeenLastCalledWith(
-      "<ol><li><p>only item</p></li></ol><p></p>"
+      "<ol><li><p>only item</p></li></ol><p></p>",
     );
   });
 
@@ -628,7 +637,7 @@ describe("Tiptap toolbar", () => {
     // often ends with, and without a paragraph after it there is nowhere to
     // put the cursor to keep writing.
     const { setContent } = renderTiptap(
-      '<img src="https://x.test/a.png" alt="a">'
+      '<img src="https://x.test/a.png" alt="a">',
     );
 
     // The editor settles the paragraph in as it opens (#962), so it is
@@ -667,14 +676,12 @@ describe("Tiptap toolbar", () => {
         });
 
         expect(setContent).not.toHaveBeenCalled();
-      }
+      },
     );
 
     it("still reports her first real edit, paragraph and all", async () => {
       const { setContent } = renderTiptap(LIST);
-      await waitFor(() =>
-        expect(getEditor().getHTML()).toBe(`${LIST}<p></p>`)
-      );
+      await waitFor(() => expect(getEditor().getHTML()).toBe(`${LIST}<p></p>`));
 
       await act(async () => {
         getEditor().chain().focus("end").insertContent("typed").run();
@@ -686,9 +693,7 @@ describe("Tiptap toolbar", () => {
 
     it("leaves nothing to undo on an untouched post", async () => {
       renderTiptap(LIST);
-      await waitFor(() =>
-        expect(getEditor().getHTML()).toBe(`${LIST}<p></p>`)
-      );
+      await waitFor(() => expect(getEditor().getHTML()).toBe(`${LIST}<p></p>`));
 
       expect(getEditor().can().undo()).toBe(false);
     });
@@ -711,9 +716,7 @@ describe("Tiptap toolbar", () => {
     });
 
     expect(editor.getHTML()).toBe("<p>hello</p>");
-    expect(setContent).not.toHaveBeenCalledWith(
-      expect.stringContaining("<u>")
-    );
+    expect(setContent).not.toHaveBeenCalledWith(expect.stringContaining("<u>"));
   });
 
   it("closes the picker without side effects when no file is chosen", async () => {
@@ -871,7 +874,10 @@ describe("Tiptap link bubble menu", () => {
     // The panel is the one place a url is typed, so edit reuses it rather
     // than offering a second input inside the bubble.
     expect(getLinkInput()).toHaveValue("https://x.test/");
-    expect(getButton("Add or edit a link")).toHaveAttribute("aria-expanded", "true");
+    expect(getButton("Add or edit a link")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     // ...and the bubble stands down while the panel is open, so only one
     // link surface is ever on screen at a time.
     await waitFor(() => expect(queryBubble()).toBeNull());

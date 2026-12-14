@@ -81,9 +81,7 @@ describe("FontPairingSection", () => {
       // All three render as the built-in pairing on the public site, so the
       // picker has to agree — showing nothing selected would invite a save
       // that changes nothing and reports that it did.
-      await renderSection(
-        fontPairing === undefined ? {} : { fontPairing },
-      );
+      await renderSection(fontPairing === undefined ? {} : { fontPairing });
 
       expect(option(DEFAULT_FONT_PAIRING.label).checked).toBe(true);
     },
@@ -171,9 +169,7 @@ describe("FontPairingSection while the lettering is still coming", () => {
 
   it("shows the sample the moment its lettering arrives", async () => {
     const arrivals: Array<() => void> = [];
-    everyPairing(
-      () => new Promise<void>((resolve) => arrivals.push(resolve)),
-    );
+    everyPairing(() => new Promise<void>((resolve) => arrivals.push(resolve)));
 
     await renderSection();
     expect(loadingLines()).not.toHaveLength(0);
@@ -263,9 +259,7 @@ describe("FontPairingSection while the lettering is still coming", () => {
     // sample that is now showing exactly what it says it might not be.
     vi.useFakeTimers();
     const arrivals: Array<() => void> = [];
-    everyPairing(
-      () => new Promise<void>((resolve) => arrivals.push(resolve)),
-    );
+    everyPairing(() => new Promise<void>((resolve) => arrivals.push(resolve)));
     try {
       render(
         <FontPairingSection

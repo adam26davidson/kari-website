@@ -136,8 +136,9 @@ describe("ensureFontStylesheet", () => {
   it("keeps one link per pairing, so the picker can sample them all", () => {
     for (const pairing of FONT_PAIRINGS) ensureFontStylesheet(pairing);
 
-    expect(injectedLinks().map((link) => link.getAttribute("data-font-pairing")))
-      .toEqual(FONT_PAIRINGS.slice(1).map((pairing) => pairing.id));
+    expect(
+      injectedLinks().map((link) => link.getAttribute("data-font-pairing")),
+    ).toEqual(FONT_PAIRINGS.slice(1).map((pairing) => pairing.id));
   });
 
   it("adds nothing for the built-in pairing", () => {

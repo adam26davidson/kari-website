@@ -106,10 +106,7 @@ export default defineConfig({
       // ratchet punish anyone who added a stylesheet. Naming the code
       // extensions restores exactly the 82 source files vitest 2 measured
       // -- narrower than the glob, identical in scope to before.
-      include: [
-        "apps/*/src/**/*.{ts,tsx}",
-        "packages/*/src/**/*.{ts,tsx}",
-      ],
+      include: ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
       // Type-only declarations emit no code to cover.
       exclude: ["**/*.d.ts"],
       // Ratchet floors: pinned just below current coverage so CI fails on

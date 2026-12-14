@@ -120,9 +120,12 @@ describe("PhotographyPostEditor", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Subtitle" }), {
       target: { value: "Inland" },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Blurb (optional)" }), {
-      target: { value: "New blurb" },
-    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Blurb (optional)" }),
+      {
+        target: { value: "New blurb" },
+      },
+    );
     expect(setPost.mock.calls[0][0].subtitle).toBe("Inland");
     expect(setPost.mock.calls[1][0].blurb).toBe("New blurb");
   });
@@ -223,12 +226,7 @@ describe("PhotographyPostEditor", () => {
     const arrows = Array.from(
       container.querySelectorAll('button[aria-label^="Move "]'),
     ).map((button) => button.getAttribute("aria-label"));
-    expect(arrows).toEqual([
-      "Move down",
-      "Move up",
-      "Move down",
-      "Move up",
-    ]);
+    expect(arrows).toEqual(["Move down", "Move up", "Move down", "Move up"]);
   });
 
   it("edits a single image's blurb", () => {

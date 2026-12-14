@@ -59,7 +59,9 @@ function editorDeclaration(
 const rulesFor = (element: string) =>
   editorRules
     .filter((rule) =>
-      rule.selector.split(",").some((part) => part.trim() === `.tiptap ${element}`),
+      rule.selector
+        .split(",")
+        .some((part) => part.trim() === `.tiptap ${element}`),
     )
     .map(label)
     .join(", ") || "(no rule at all)";
@@ -96,13 +98,16 @@ describe("the editor previews what the post will look like", () => {
     ).toBe(marker);
   });
 
-  it.each(["ul", "ol"])("indents %s so the markers have somewhere to sit", (list) => {
-    expect(
-      editorDeclaration(list, "padding-inline-start") ??
-        editorDeclaration(list, "padding-left"),
-      `a ${list} in the editor is not indented; ${rulesFor(list)}`,
-    ).toEqual(expect.any(String));
-  });
+  it.each(["ul", "ol"])(
+    "indents %s so the markers have somewhere to sit",
+    (list) => {
+      expect(
+        editorDeclaration(list, "padding-inline-start") ??
+          editorDeclaration(list, "padding-left"),
+        `a ${list} in the editor is not indented; ${rulesFor(list)}`,
+      ).toEqual(expect.any(String));
+    },
+  );
 
   // The toolbar's link button, the link panel and the bubble menu are all
   // about one mark, and preflight gives `a` `color: inherit;

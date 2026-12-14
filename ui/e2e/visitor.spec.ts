@@ -14,11 +14,9 @@ test("home page renders the photo and a non-empty blurb", async ({ page }) => {
   await expect(photo).toBeVisible();
   // The photo actually loaded (not a broken image).
   await expect
-    .poll(
-      () =>
-        photo.evaluate((img: HTMLImageElement) => img.naturalWidth),
-      { timeout: 15_000 },
-    )
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth), {
+      timeout: 15_000,
+    })
     .toBeGreaterThan(0);
   // The blurb is the last fade-in block next to the photo.
   const blurb = page.locator(".fade-in").last();
@@ -94,18 +92,14 @@ test("haiku page renders at least one seeded haiku", async ({ page }) => {
   expect((await lines.first().innerText()).trim().length).toBeGreaterThan(0);
 });
 
-test("haiga page renders at least one seeded haiga image", async ({
-  page,
-}) => {
+test("haiga page renders at least one seeded haiga image", async ({ page }) => {
   await page.goto("/haiga");
   const image = page.locator(".haiga-list-item-image").first();
   await expect(image).toBeVisible();
   await expect
-    .poll(
-      () =>
-        image.evaluate((img: HTMLImageElement) => img.naturalWidth),
-      { timeout: 30_000 },
-    )
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth), {
+      timeout: 30_000,
+    })
     .toBeGreaterThan(0);
 });
 
@@ -114,9 +108,7 @@ test("haiga page renders at least one seeded haiga image", async ({
 // width shrank it to ~150px inside a card twice that wide at mobile
 // (issue #309), so assert the artwork fills the card it sits in — while
 // still staying inside it.
-test("haiga artwork fills the width of its card (mobile)", async ({
-  page,
-}) => {
+test("haiga artwork fills the width of its card (mobile)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/haiga");
   const image = page.locator(".haiga-list-item-image").first();
@@ -255,9 +247,7 @@ async function expectShellIsTheOnlyScroller(
     .locator(card)
     .first()
     .evaluate((el) =>
-      Promise.all(
-        el.getAnimations({ subtree: true }).map((a) => a.finished),
-      ),
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
     );
   const shellBox = await shell.boundingBox();
   const cardBox = await page.locator(card).first().boundingBox();

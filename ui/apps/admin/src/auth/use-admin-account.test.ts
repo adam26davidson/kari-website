@@ -39,7 +39,9 @@ describe("useAdminAccount", () => {
 
   it("uppercases the initial", () => {
     mockAuth0({ name: "kari" });
-    expect(renderHook(() => useAdminAccount()).result.current.initial).toBe("K");
+    expect(renderHook(() => useAdminAccount()).result.current.initial).toBe(
+      "K",
+    );
   });
 
   // The shell renders before Auth0 has a profile, and again for the split

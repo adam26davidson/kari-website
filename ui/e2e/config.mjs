@@ -111,10 +111,7 @@ export function makeSolidPng(width, height) {
   ihdr[8] = 8; // bit depth
   ihdr[9] = 2; // color type: truecolor RGB
   // A slate-gray raster; each row is a filter byte then width RGB triples.
-  const row = Buffer.concat([
-    Buffer.from([0]),
-    Buffer.alloc(width * 3, 0x88),
-  ]);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x88)]);
   const raster = Buffer.concat(Array.from({ length: height }, () => row));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

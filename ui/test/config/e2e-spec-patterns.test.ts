@@ -88,9 +88,10 @@ describe("e2e spec patterns", () => {
   // not name. `.` and `.*` match a path separator; `[^\\/]*` does not.
   it("uses no separator-crossing wildcard in any project's pattern", () => {
     for (const pattern of patterns()) {
-      expect(pattern.source, `${pattern} may cross a path separator`).not.toMatch(
-        /(?<!\\)\./,
-      );
+      expect(
+        pattern.source,
+        `${pattern} may cross a path separator`,
+      ).not.toMatch(/(?<!\\)\./);
     }
   });
 

@@ -188,8 +188,8 @@ export function HeaderColorsSection({
       </h3>
       <p className="text-muted-foreground max-w-[60ch] font-sans text-sm leading-relaxed">
         The bar across the top of every page. The preview shows your three
-        colours together, the way a visitor sees them; the bar can be left
-        part see-through so the photograph shows behind it.
+        colours together, the way a visitor sees them; the bar can be left part
+        see-through so the photograph shows behind it.
       </p>
 
       {/* A stand-in for the photograph behind the real bar: light at one
