@@ -35,13 +35,40 @@ The vitest suite is split into two projects (the `projects` block in
 `ui/vitest.config.ts`; it lived in a separate `vitest.workspace.ts` until
 vitest 4 removed workspace files, #529):
 
-- `unit` (jsdom) — app code. Everything defaults here.
+- `unit` (jsdom) — app code. Everything defaults here. Its setup file is
+  `ui/test/setup.ts`; tests of that setup itself sit directly in `ui/test/`
+  (`ui/test/*.test.ts`) and run here too, under the setup they test.
 - `config` (node) — tests that assert on this package's own tooling. These
   go in `ui/test/config/`, with the CSS design invariants in
-  `ui/test/design/`.
+  `ui/test/design/` (any `ui/test/<dir>/` is `config`).
 
 Coverage stays configured once in `ui/vitest.config.ts` and is measured
 across both projects, over every workspace.
+
+## No real network in unit tests
+
+A `unit` test must never really fetch from the configured API or S3 host
+(`VITE_API_URL` / `VITE_S3_URL` in `ui/vitest.config.ts`, the
+`*.test.local` hosts). `ui/test/setup.ts` installs a guard,
+`ui/test/fetch-guard.ts`, that blocks such a fetch and then FAILS the test
+that made it — even when the code under test caught the rejection, which
+page components do (#360). The failure lists each blocked URL and the test
+it came from. Other URLs pass through untouched, so the `config` project's
+servers on `localhost` / `127.0.0.1` are unaffected.
+
+So when a component or hook you test calls a service, stub it, either:
+
+- the service module: `vi.mock("@kari/shared/services/site-settings")` (or
+  a factory), the usual choice for page and component tests; or
+- the global fetch: `mockFetchOnce(...)` from
+  `@kari/shared/services/test-helpers` (`vi.stubGlobal("fetch", ...)`), the
+  usual choice for service tests, with `setupServiceTestHooks()` (or your
+  own `vi.unstubAllGlobals()` in `afterEach`) to put the guard back.
+
+`vi.spyOn(globalThis, "fetch")` works too; the global `restoreAllMocks()`
+removes the spy. A fetch that lands after a file's last test fails the file
+in `afterAll`. `XMLHttpRequest` uploads are not guarded; stub them with
+`stubXhr` from the same helpers.
 
 `npm run typecheck` type-checks app code, tests and the vite configs
 (`tsc -b`; every project sets `noEmit`, so nothing is written). CI's
