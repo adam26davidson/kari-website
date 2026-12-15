@@ -20,7 +20,9 @@ you write too: Node resolves `@playwright/test` upward from the SCRIPT's
 own directory, not from the cwd, so a probe dropped in `/tmp` or at the
 repo root dies with `ERR_MODULE_NOT_FOUND` instead of finding
 `ui/node_modules`. Put throwaway probes under `ui/e2e/` and run them from
-`ui/`.
+`ui/` — and delete them when done: `ui/tsconfig.e2e.json` type-checks
+every `.mjs` there, and `npm run test:coverage` runs that check, so a
+leftover probe with type errors fails the pre-push command.
 
 Full-page desktop + tablet + mobile PNGs land in `ui/e2e/screenshots/`, and
 the script asserts no horizontal overflow at each captured width plus a few
