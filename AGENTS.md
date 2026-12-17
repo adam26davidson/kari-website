@@ -21,9 +21,10 @@ UI:
 - `npm run preview` — serve a built `ui/dist` on 4173
 - `npm run lint` — eslint
 - `npm run typecheck` — app code, tests and vite configs;
-  `npm run typecheck:e2e` — Playwright specs and `.mjs` node scripts
+  `npm run typecheck:e2e` — Playwright specs and `.mjs` node scripts;
+  `npm run typecheck:all` — both
 - `npm run test` / `npm run test:run` — vitest, watch / once
-- `npm run test:coverage` — typecheck, then vitest with coverage
+- `npm run test:coverage` — `typecheck:all`, then vitest with coverage
 - `npm run test:e2e` — Playwright e2e against a local seeded stack
 
 API:
@@ -236,8 +237,9 @@ right".
   `npm run test:run` — the CI coverage job enforces the ratchet floors and
   plain test runs won't catch a floor breach. Adding conditional logic can
   lower the branch percentage even when every test passes.
-- `test:coverage` runs `npm run typecheck` first, so that covers the type
-  check; add `npm run typecheck:e2e` yourself if you touched `e2e/`.
+- `test:coverage` runs `npm run typecheck:all` first, so it covers both
+  TS projects — app code and the `e2e/` + `scripts/*.mjs` one — and a
+  leftover throwaway probe under `ui/e2e/` with type errors fails it.
   Neither vitest nor eslint sees type errors here, so a bare `vitest run`
   + `lint` can be green while CI's build fails — and that failure takes
   the e2e and screenshot jobs down with it.

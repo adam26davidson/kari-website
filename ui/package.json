@@ -17,13 +17,14 @@
     "preview": "node scripts/serve.mjs",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "npm run typecheck && vitest run --coverage",
+    "test:coverage": "npm run typecheck:all && vitest run --coverage",
     "test:e2e": "node e2e/seed.mjs && playwright test",
     "typecheck": "tsc -b",
-    "typecheck:e2e": "tsc -p tsconfig.e2e.json"
+    "typecheck:e2e": "tsc -p tsconfig.e2e.json && echo 'e2e types OK'",
+    "typecheck:all": "npm run typecheck && npm run typecheck:e2e"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/client-s3": "^3.1190.0",
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
@@ -39,7 +40,7 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "jsdom": "^30.1.3",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
