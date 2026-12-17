@@ -17,10 +17,11 @@
     "preview": "node scripts/serve.mjs",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "npm run typecheck && vitest run --coverage",
+    "test:coverage": "npm run typecheck:all && vitest run --coverage",
     "test:e2e": "node e2e/seed.mjs && playwright test",
     "typecheck": "tsc -b",
-    "typecheck:e2e": "tsc -p tsconfig.e2e.json"
+    "typecheck:e2e": "tsc -p tsconfig.e2e.json && echo 'e2e types OK'",
+    "typecheck:all": "npm run typecheck && npm run typecheck:e2e"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1190.0",

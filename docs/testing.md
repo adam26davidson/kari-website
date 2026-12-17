@@ -26,9 +26,10 @@ only if you are testing Auth0 itself.
 
 ## Vitest project layout
 
-`npm run test:coverage` runs `npm run typecheck` first. That is deliberate:
-`test:coverage` is the documented pre-push command for UI changes, so the
-type check is mechanical rather than remembered. `npm run test` /
+`npm run test:coverage` runs `npm run typecheck:all` first (`typecheck`,
+then `typecheck:e2e`). That is deliberate: `test:coverage` is the
+documented pre-push command for UI changes, so both type checks are
+mechanical rather than remembered (#361, #369). `npm run test` /
 `test:run` stay typecheck-free to keep the inner loop fast.
 
 The vitest suite is split into two projects (the `projects` block in
@@ -74,7 +75,10 @@ in `afterAll`. `XMLHttpRequest` uploads are not guarded; stub them with
 (`tsc -b`; every project sets `noEmit`, so nothing is written). CI's
 Frontend job runs it as its own step, so a type error is named rather than
 buried in a build failure. `npm run typecheck:e2e` covers the Playwright
-specs plus the plain-`.mjs` node scripts, which are a separate TS project.
+specs plus the plain-`.mjs` node scripts, which are a separate TS project
+(`ui/tsconfig.e2e.json`, at the `ui/` root rather than under `e2e/`); it
+prints `e2e types OK` on success, since `tsc` itself is silent.
+`npm run typecheck:all` runs both, and is what `test:coverage` calls.
 
 ## Mocking `useAdminToken`
 
