@@ -128,7 +128,8 @@ the exception in the doc.
 - UI: `npm run test:coverage` (NOT just `test:run` — the CI coverage
   ratchet fails PRs a plain test run passes, and `test:coverage` is also
   what runs `npm run typecheck:all` — the app AND e2e type checks —
-  which `test:run` does not) and `npm run lint`.
+  which `test:run` does not) and `npm run lint` (eslint plus the
+  prettier format check; `npm run format` fixes a format failure).
 - API: `cargo test`, `cargo clippy --all-targets -- -D warnings`,
   `cargo fmt --check`.
 - Shell or workflow changes (any `*.sh`, including `automation/`, and
