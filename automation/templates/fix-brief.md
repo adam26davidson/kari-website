@@ -10,6 +10,14 @@ report. You finish at push — never merge, never wait for checks to rerun.
 
 ## Workspace rules (non-negotiable)
 
+- Before anything else, run
+  `git -C {{WORKTREE_PATH}} status --porcelain`. It must print nothing.
+  If it prints anything, STOP: do not edit, stash, commit, discard or
+  run verification on top of it — tests run there would be testing code
+  neither CI nor the reviewer has seen. Return immediately with the
+  listing in your report's `worktree:` field. (Stranded work the
+  orchestrator already set aside reaches you as a feedback item, below,
+  never as a dirty tree.)
 - Work ONLY in the PR's existing worktree: `{{WORKTREE_PATH}}`
   (branch `agent/{{SLUG}}` is already checked out there).
 - Never touch the main clone; never force-push; stage only files you
@@ -33,6 +41,14 @@ report. You finish at push — never merge, never wait for checks to rerun.
     `gh pr comment {{PR_NUMBER}} --body "..."` explaining the dismissal
     concretely — visual-review findings and code-review findings are
     advisory and a reasoned dismissal is a valid resolution.
+- A feedback item headed `Stranded uncommitted work` is not reviewer
+  feedback: it is an unverified leftover from an agent that ended
+  without committing, set aside as a patch. Read the patch at the path
+  it gives. If it belongs to this PR's issue(s), apply it
+  (`git apply <patch>`; if the branch has moved past the stated base
+  SHA and that fails, `git apply --3way <patch>`), verify it like any
+  other change, commit by explicit path and push; otherwise dismiss it
+  with a PR comment saying why. Taking only part of it is fine.
 - Verify every claim in the feedback against the actual code before
   implementing or dismissing it — reviewers misread, and so do you.
 - Re-run every verification relevant to what you changed, per CLAUDE.md:
@@ -40,12 +56,19 @@ report. You finish at push — never merge, never wait for checks to rerun.
   `test:run`); `cargo test` / clippy / fmt for API changes; re-capture and
   Read screenshots if the fix changes appearance.
 - Push to the existing `agent/{{SLUG}}` branch when done.
+- Before reporting, `git -C {{WORKTREE_PATH}} status --porcelain` must
+  print nothing again: everything you kept is committed and pushed, and
+  every throwaway file you created is deleted.
 
 ## Final report (your return value)
 
 - `fixed`: each feedback item you fixed, one line on how.
 - `dismissed`: each item you dismissed, with the reasoning you posted.
 - `verified`: exactly which commands you ran and their outcomes.
+- `worktree`: `clean`, or the `status --porcelain` listing with one
+  line on why. For a `Stranded uncommitted work` item, also say whether
+  you committed any of it (`stranded: committed` / `stranded:
+  dismissed`) — the orchestrator re-opens the review gate on the first.
 - `problems`: anything that blocked or slowed you. An action only the
   maintainer can take goes here as its own line starting `needs-human:`
   (what to run or do, where, what to check afterwards) — never run
