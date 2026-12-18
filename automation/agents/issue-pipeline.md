@@ -184,18 +184,30 @@ the reviewer has seen, step 4's `git worktree remove` would refuse,
 and the post-merge sync would merge into it. So for each owned PR
 whose worktree `../kari-website-<slug>` exists, run
 `automation/claim-liveness.sh <slug>` (no issue arguments) and read
-ONLY two facts: `uncommitted=` and `claude_process=`. Ignore `verdict=`
-— it is `ALIVE` via `open_pr` and does not govern this path, the same
-facts-only use the failed-worker path under "Dispatching subagents"
-makes. The helper's probe is read-only; do not substitute a bare
-`git status`.
+four facts: `uncommitted=`, `claude_process=`, `worktree_recent=` and
+`gitdir_recent=`. Ignore `verdict=` — it is `ALIVE` via `open_pr` and
+does not govern this path, the same facts-only use the failed-worker
+path under "Dispatching subagents" makes. The helper's probe is
+read-only; do not substitute a bare `git status`.
+
+The reset below is destructive, so it gets the stale-claim asymmetry: a
+false "nobody is here" resets a tree under a live session, which then
+carries on from a half-state; a false "someone is here" costs a tick.
+`claude_process=no` proves nothing on its own (see the signal list in
+Phase B: a session between tool calls has no process in the tree), so
+the reset waits until the tree has also been quiet for the helper's
+whole window.
 
 - `uncommitted=no` or `missing` → nothing to do.
-- `uncommitted=yes` and `claude_process=yes` → someone is working there
-  right now (a hand-run session). Touch nothing and skip this PR for
-  the whole tick — no fix agent, no merge, no post-merge sync into it —
-  and name it in the run summary.
-- `uncommitted=yes` and `claude_process=no` → set it aside. The order
+- `uncommitted=yes` and ANY of `claude_process`, `worktree_recent`,
+  `gitdir_recent` is `yes` → someone may be working there (a hand-run
+  or interactive session, the maintainer's editor), or an agent died
+  inside the window. Touch nothing and skip this PR for the whole tick
+  — no fix agent, no review gate, no merge, no post-merge sync into it
+  — and name it in the run summary with the facts that held it. A dead
+  agent's tree goes quiet once the window passes, and a later tick sets
+  it aside; nothing is lost meanwhile, since a skipped PR cannot merge.
+- `uncommitted=yes` and all three are `no` → set it aside. The order
   is the invariant: patch, check, and only then clean.
   1. Record `git -C ../kari-website-<slug> rev-parse HEAD` (the base
      SHA) and `git -C ../kari-website-<slug> status --porcelain`.
@@ -216,25 +228,46 @@ makes. The helper's probe is read-only; do not substitute a bare
      `status --porcelain` listing, and that the worktree was restored to
      that SHA. Paths only — never paste the diff: the repository is
      public, and an untracked file may be something never meant to be
-     published.
-  5. Add a FEEDBACK item for a fix agent on this PR, headed `Stranded
-     uncommitted work`: the comment's facts plus "leftover from an agent
-     that ended without committing; unverified; decide whether it
-     belongs in this PR". Dispatch it together with whatever feedback
-     steps 1–3 below produce for this PR this tick (one fix agent, not
-     two); if they produce none, dispatch a fix agent with this item
-     alone.
-  6. If that fix agent reports it committed any of the patch and the PR
-     carries `agent:reviewed`, remove the label so the gate re-reviews
-     the new commit.
+     published. This comment is the record; it stays outstanding until
+     resolved (below), whatever happens to this tick.
+  5. If the PR carries `agent:reviewed`, remove it now, so whatever the
+     fix agent decides, the gate runs again before a merge — without
+     depending on a report that a dead fix agent never sends.
 - The patch fails its check, or `reset` / `clean` fails → do NOT fall
   back to the stale-claim rescue's WIP commit: that is safe only on a
   branch with no PR, and here it would push unreviewed work into one.
   Leave the worktree exactly as found, skip the PR for the tick (as for
-  a live session above), and comment under the same heading that the
-  work could not be set aside and why — at most one such comment per
-  head commit, matched the same way as `## Code review postponed` in
-  step 3 — and name it in the run summary.
+  a live session above), and comment headed `## Stranded work not set
+  aside` with the facts and why — at most one such comment per head
+  commit, matched the same way as `## Code review postponed` in step 3
+  — and name it in the run summary.
+
+**Outstanding stranded work (every tick, from GitHub alone).** The
+hand-off to a fix agent is re-derived from the PR's comments each tick,
+never carried in memory, so a fix-agent call that fails or a tick that
+dies after the set-aside loses nothing. Read `gh pr view <n> --json
+comments`: a `## Stranded uncommitted work` comment is OUTSTANDING
+until a later comment headed `## Stranded work resolved` names the same
+patch path (the fleet posts as the maintainer, so match the heading and
+the path, not the author). For each outstanding record on a PR not
+skipped above:
+
+- If the patch file it names exists, add a FEEDBACK item for a fix agent
+  on this PR, headed `Stranded uncommitted work`: the comment's facts
+  (base SHA, patch path, path listing) plus "leftover from an agent
+  that ended without committing; unverified; decide whether it belongs
+  in this PR". Dispatch it together with whatever feedback steps 1–3
+  below produce for this PR this tick (one fix agent, not two); if they
+  produce none, dispatch a fix agent with this item alone.
+- If the patch file is gone (deleted by hand, or the fleet moved hosts),
+  nothing can act on it: post `## Stranded work resolved` naming the
+  path and saying the patch no longer exists, and name it in the run
+  summary.
+
+While a PR has an outstanding record, it is not settled: step 3 does
+not run its gate and step 4 does not merge it, exactly as for unsettled
+visual findings. A fix-agent call that fails leaves the record
+outstanding, so the next tick dispatches it again.
 
 For each owned PR, in order:
 
@@ -250,8 +283,9 @@ For each owned PR, in order:
    later commit or reasoned dismissal reply addressing them, dispatch a
    fix agent with FEEDBACK = the findings verbatim. PRs not touching
    `ui/**` never get this comment — do not wait for one.
-3. **Code-review gate:** if checks are green, visual is settled, and the
-   PR lacks the `agent:reviewed` label
+3. **Code-review gate:** if checks are green, visual is settled, no
+   stranded work is outstanding, and the PR lacks the `agent:reviewed`
+   label
    (`gh label create agent:reviewed --description "passed the automated
    code-review merge gate" --color 0E8A16` first if the label doesn't
    exist): dispatch a review agent with
@@ -279,8 +313,8 @@ For each owned PR, in order:
    attempts the gate as usual. Name the PR in the run summary every
    tick it recurs.
 4. **Merge (serial):** the first PR that is green + visually settled +
-   labeled `agent:reviewed` gets merged. The ordering below is
-   load-bearing — do not reorder it:
+   free of outstanding stranded work + labeled `agent:reviewed` gets
+   merged. The ordering below is load-bearing — do not reorder it:
    1. Remove the PR's worktree FIRST: `git worktree remove
       ../kari-website-<slug>`, then `git worktree prune`. Reason: git
       refuses to delete a branch that is checked out in a worktree, so
@@ -290,7 +324,7 @@ For each owned PR, in order:
       `git -C ../kari-website-<slug> status --porcelain` must print
       nothing. If it prints anything (a fix agent dispatched this tick
       died mid-edit), do not merge this PR this tick and never add
-      `--force` — the next tick's stranded-work check owns it.
+      `--force` — a later tick's stranded-work check owns it.
    2. Merge: `gh pr merge <n> --squash --delete-branch`.
    3. Verify the merge independently: `gh pr view <n> --json state`
       must report `MERGED`. Trust this, NOT the merge command's exit

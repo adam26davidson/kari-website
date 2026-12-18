@@ -47,8 +47,16 @@ report. You finish at push — never merge, never wait for checks to rerun.
   it gives. If it belongs to this PR's issue(s), apply it
   (`git apply <patch>`; if the branch has moved past the stated base
   SHA and that fails, `git apply --3way <patch>`), verify it like any
-  other change, commit by explicit path and push; otherwise dismiss it
-  with a PR comment saying why. Taking only part of it is fine.
+  other change, commit by explicit path and push; otherwise dismiss it.
+  Taking only part of it is fine. If an earlier fix agent already
+  committed it (the branch's diff already contains the change), that
+  counts as committed. Either way, finish by posting ONE PR comment
+  headed exactly `## Stranded work resolved`: the patch path, verbatim
+  as the item gives it, then `committed` (with the commit SHA) or
+  `dismissed`, and why. That comment is what clears the record — until
+  it exists the orchestrator re-dispatches the item every tick and
+  holds the PR back from review and merge — so post it after the push,
+  never before.
 - Verify every claim in the feedback against the actual code before
   implementing or dismissing it — reviewers misread, and so do you.
 - Re-run every verification relevant to what you changed, per CLAUDE.md:
@@ -68,7 +76,8 @@ report. You finish at push — never merge, never wait for checks to rerun.
 - `worktree`: `clean`, or the `status --porcelain` listing with one
   line on why. For a `Stranded uncommitted work` item, also say whether
   you committed any of it (`stranded: committed` / `stranded:
-  dismissed`) — the orchestrator re-opens the review gate on the first.
+  dismissed`) and that you posted the `## Stranded work resolved`
+  comment.
 - `problems`: anything that blocked or slowed you. An action only the
   maintainer can take goes here as its own line starting `needs-human:`
   (what to run or do, where, what to check afterwards) — never run

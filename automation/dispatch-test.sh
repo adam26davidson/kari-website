@@ -375,6 +375,14 @@ expect_contains "$HERE/agents/issue-pipeline.md" \
   "the playbook records stranded work under the heading the fix brief handles"
 expect_contains "$HERE/templates/fix-brief.md" 'Stranded uncommitted work' \
   "the fix brief handles the playbook's stranded-work item"
+# The resolution heading is what closes a set-aside record: the playbook
+# re-derives outstanding stranded work every tick from comments without
+# it, so a rename on either side re-dispatches (or never clears) it.
+expect_contains "$HERE/agents/issue-pipeline.md" \
+  '## Stranded work resolved' \
+  "the playbook clears stranded work by the heading the fix brief posts"
+expect_contains "$HERE/templates/fix-brief.md" '## Stranded work resolved' \
+  "the fix brief posts the heading that clears a stranded-work record"
 expect_contains "$HERE/templates/fix-brief.md" 'status --porcelain' \
   "the fix brief checks the worktree before working"
 expect_contains "$HERE/templates/worker-brief.md" 'status --porcelain' \
