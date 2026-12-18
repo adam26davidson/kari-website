@@ -532,7 +532,9 @@ own a reason to.
 
 A tick or subagent that hits a model usage limit simply dies; state
 lives in GitHub, so the next due tick recovers — the playbook releases
-stale issue claims and re-shepherds open PRs statelessly. A worker this
+stale issue claims and re-shepherds open PRs statelessly. Uncommitted
+work found in an open PR's worktree is set aside as a patch and
+recorded on the PR before anything uses that worktree. A worker this
 tick dispatched is alive by construction (the per-agent lock means no
 earlier dispatcher tick, and so none of its workers, can still be
 running). Any other claim — a playbook run by hand or interactively —

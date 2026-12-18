@@ -366,6 +366,37 @@ expect_eq "$(sed -n 's/^TICK_LOG: //p' "$w/stub-out")" \
 # put a killed tick back to tick_log=none.
 expect_contains "$HERE/agents/issue-pipeline.md" 'KARI_AUTOMATION_TICK_LOG' \
   "the issue-pipeline playbook writes its claim line through the variable"
+# Stranded work in an open PR's worktree (#376): the heading is the
+# hand-off between the playbook, the PR comment it posts and the fix
+# brief that acts on it, so a rename on one side silently drops the
+# set-aside patch on the floor.
+expect_contains "$HERE/agents/issue-pipeline.md" \
+  '## Stranded uncommitted work' \
+  "the playbook records stranded work under the heading the fix brief handles"
+expect_contains "$HERE/templates/fix-brief.md" 'Stranded uncommitted work' \
+  "the fix brief handles the playbook's stranded-work item"
+# The resolution heading is what closes a set-aside record: the playbook
+# re-derives outstanding stranded work every tick from comments without
+# it, so a rename on either side re-dispatches (or never clears) it.
+expect_contains "$HERE/agents/issue-pipeline.md" \
+  '## Stranded work resolved' \
+  "the playbook clears stranded work by the heading the fix brief posts"
+expect_contains "$HERE/templates/fix-brief.md" '## Stranded work resolved' \
+  "the fix brief posts the heading that clears a stranded-work record"
+# The record comes before the destructive reset: a tick killed between
+# the two must leave a record (and a dirty tree) rather than a clean
+# tree whose only copy of the work is a patch nothing points to.
+record_line="$(grep -nF -- '## Stranded uncommitted work' \
+  "$HERE/agents/issue-pipeline.md" | head -n1 | cut -d: -f1)"
+reset_line="$(grep -nF -- 'reset --hard HEAD' \
+  "$HERE/agents/issue-pipeline.md" | head -n1 | cut -d: -f1)"
+expect_eq "$([ -n "$record_line" ] && [ -n "$reset_line" ] &&
+  [ "$record_line" -lt "$reset_line" ] && echo before || echo after)" \
+  before "the playbook posts the stranded-work record before the reset"
+expect_contains "$HERE/templates/fix-brief.md" 'status --porcelain' \
+  "the fix brief checks the worktree before working"
+expect_contains "$HERE/templates/worker-brief.md" 'status --porcelain' \
+  "the worker brief requires a clean worktree at return"
 
 w="$(new_work)"
 write_agent "$w" issue-pipeline.md issue-pipeline true 1h fable

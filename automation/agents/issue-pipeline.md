@@ -176,6 +176,128 @@ Handle signal mismatches explicitly, never silently:
 - Label `agent-pr` is present but the branch is not `agent/*`: leave
   the PR entirely alone and report it in the run summary.
 
+**Stranded-work check (before anything touches a PR's worktree).** A
+worker or fix agent that ended mid-edit (killed tick, usage limit, or
+simply editing after `gh pr create`) leaves uncommitted changes behind
+an open PR. Left there, a fix agent would verify code neither CI nor
+the reviewer has seen, step 4's `git worktree remove` would refuse,
+and the post-merge sync would merge into it. So for each owned PR
+whose worktree `../kari-website-<slug>` exists, run
+`automation/claim-liveness.sh <slug>` (no issue arguments) and read
+four facts: `uncommitted=`, `claude_process=`, `worktree_recent=` and
+`gitdir_recent=`. Ignore `verdict=` — it is `ALIVE` via `open_pr` and
+does not govern this path, the same facts-only use the failed-worker
+path under "Dispatching subagents" makes. The helper's probe is
+read-only; do not substitute a bare `git status`.
+
+The reset below is destructive, so it gets the stale-claim asymmetry: a
+false "nobody is here" resets a tree under a live session, which then
+carries on from a half-state; a false "someone is here" costs a tick.
+`claude_process=no` proves nothing on its own (see the signal list in
+Phase B: a session between tool calls has no process in the tree), so
+the reset waits until the tree has also been quiet for the helper's
+whole window.
+
+- `uncommitted=no` or `missing` → nothing to do.
+- `uncommitted=yes` and ANY of `claude_process`, `worktree_recent`,
+  `gitdir_recent` is `yes` → someone may be working there (a hand-run
+  or interactive session, the maintainer's editor), or an agent died
+  inside the window. Touch nothing and skip this PR for the whole tick
+  — no fix agent, no review gate, no merge, no post-merge sync into it
+  — and name it in the run summary with the facts that held it. A dead
+  agent's tree goes quiet once the window passes, and a later tick sets
+  it aside; nothing is lost meanwhile, since a skipped PR cannot merge.
+- `uncommitted=yes` and all three are `no` → set it aside. The order
+  is the invariant: patch, check, record, and only then clean — so a
+  tick killed between any two steps leaves either an untouched tree or
+  a posted record, never a clean tree whose only copy of the work is a
+  patch nothing points to.
+  1. Record `git -C ../kari-website-<slug> rev-parse HEAD` (the base
+     SHA) and `git -C ../kari-website-<slug> status --porcelain`.
+  2. Save the patch with the command, and confirm it with the
+     non-empty / mentions-every-path check, from the **Uncommitted
+     changes** rescue in Phase B, to the same
+     `$STATE/wip/<slug>-<UTC stamp>.patch` naming.
+  3. Only after the patch passes that check, comment on the PR, headed
+     exactly `## Stranded uncommitted work`: this tick's UTC time, the
+     base SHA, the patch path, the `status --porcelain` listing, and
+     that the worktree is being restored to that SHA. Paths only —
+     never paste the diff: the repository is public, and an untracked
+     file may be something never meant to be published. Confirm the
+     `gh pr comment` succeeded before going on; if it failed, nothing
+     has been touched yet — stop here and treat it as a failure before
+     the record (below). This comment is the record; from here on it
+     stays outstanding until resolved (below), whatever happens to this
+     tick. (A tick killed after the record but before the reset leaves
+     the tree dirty, so the next tick records the same work again; the
+     fix agent resolves both records. A duplicate costs a comment; a
+     missing record costs the work.)
+  4. If the PR carries `agent:reviewed`, remove it now, so whatever the
+     fix agent decides, the gate runs again before a merge — without
+     depending on a report that a dead fix agent never sends.
+  5. Only after the record is posted:
+     `git -C ../kari-website-<slug> reset --hard HEAD &&
+     git -C ../kari-website-<slug> clean -fd`, then confirm
+     `status --porcelain` prints nothing. `reset` before `clean`: the
+     patch recipe's `add -N` leaves intent-to-add entries that only
+     `reset` clears. Never give `clean` `-x` — ignored files
+     (`node_modules`, `dist`, `coverage`) are the worktree's installed
+     setup, not leftovers.
+- Failure BEFORE the record (the patch fails its check, or the record
+  comment fails to post) → nothing has been touched. Do NOT fall back
+  to the stale-claim rescue's WIP commit: that is safe only on a branch
+  with no PR, and here it would push unreviewed work into one. Leave
+  the worktree exactly as found, skip the PR for the tick (as for a
+  live session above), and comment headed `## Stranded work not set
+  aside` with the facts and why — at most one such comment per head
+  commit, matched the same way as `## Code review postponed` in step 3
+  — and name it in the run summary.
+- Failure AFTER the record (`reset` or `clean` exits non-zero, or
+  `status --porcelain` still prints something — e.g. an untracked
+  directory holding its own `.git`, which `clean -fd` leaves without
+  complaint) → the record stands and stays outstanding: its patch holds
+  everything the reset discarded. Do not escalate the clean (no `-ff`,
+  no `rm`): what survived is exactly what the patch did not capture (a
+  nested repository's contents are not in its diff), so deleting it
+  would lose it. Skip the PR for the tick; comment headed `## Stranded
+  work restore incomplete` naming the record's patch path and the
+  remaining `status --porcelain` listing; raise a `needs-human` ask
+  (see "Asking the maintainer") to move or commit that residue out of
+  `../kari-website-<slug>`; and name it in the run summary. On later
+  ticks, a PR whose newest outstanding record is followed by a
+  `## Stranded work restore incomplete` comment naming its patch path
+  is NOT set aside again while `uncommitted=yes` — that would only
+  re-capture the residue and stack records — and stays skipped; once
+  the residue is gone (`uncommitted=no`) the outstanding record is
+  handed to a fix agent as below.
+
+**Outstanding stranded work (every tick, from GitHub alone).** The
+hand-off to a fix agent is re-derived from the PR's comments each tick,
+never carried in memory, so a fix-agent call that fails or a tick that
+dies once the record is posted loses nothing. Read `gh pr view <n> --json
+comments`: a `## Stranded uncommitted work` comment is OUTSTANDING
+until a later comment headed `## Stranded work resolved` names the same
+patch path (the fleet posts as the maintainer, so match the heading and
+the path, not the author). For each outstanding record on a PR not
+skipped above:
+
+- If the patch file it names exists, add a FEEDBACK item for a fix agent
+  on this PR, headed `Stranded uncommitted work`: the comment's facts
+  (base SHA, patch path, path listing) plus "leftover from an agent
+  that ended without committing; unverified; decide whether it belongs
+  in this PR". Dispatch it together with whatever feedback steps 1–3
+  below produce for this PR this tick (one fix agent, not two); if they
+  produce none, dispatch a fix agent with this item alone.
+- If the patch file is gone (deleted by hand, or the fleet moved hosts),
+  nothing can act on it: post `## Stranded work resolved` naming the
+  path and saying the patch no longer exists, and name it in the run
+  summary.
+
+While a PR has an outstanding record, it is not settled: step 3 does
+not run its gate and step 4 does not merge it, exactly as for unsettled
+visual findings. A fix-agent call that fails leaves the record
+outstanding, so the next tick dispatches it again.
+
 For each owned PR, in order:
 
 1. **Checks:** `gh pr checks <n>`. If CI failed: read the failing run's
@@ -190,8 +312,9 @@ For each owned PR, in order:
    later commit or reasoned dismissal reply addressing them, dispatch a
    fix agent with FEEDBACK = the findings verbatim. PRs not touching
    `ui/**` never get this comment — do not wait for one.
-3. **Code-review gate:** if checks are green, visual is settled, and the
-   PR lacks the `agent:reviewed` label
+3. **Code-review gate:** if checks are green, visual is settled, no
+   stranded work is outstanding, and the PR lacks the `agent:reviewed`
+   label
    (`gh label create agent:reviewed --description "passed the automated
    code-review merge gate" --color 0E8A16` first if the label doesn't
    exist): dispatch a review agent with
@@ -219,14 +342,18 @@ For each owned PR, in order:
    attempts the gate as usual. Name the PR in the run summary every
    tick it recurs.
 4. **Merge (serial):** the first PR that is green + visually settled +
-   labeled `agent:reviewed` gets merged. The ordering below is
-   load-bearing — do not reorder it:
+   free of outstanding stranded work + labeled `agent:reviewed` gets
+   merged. The ordering below is load-bearing — do not reorder it:
    1. Remove the PR's worktree FIRST: `git worktree remove
       ../kari-website-<slug>`, then `git worktree prune`. Reason: git
       refuses to delete a branch that is checked out in a worktree, so
       merging while the worktree exists makes `--delete-branch` fail —
       the squash merge itself succeeds but the command exits non-zero
-      with the branch (local and remote) left behind.
+      with the branch (local and remote) left behind. Before removing,
+      `git -C ../kari-website-<slug> status --porcelain` must print
+      nothing. If it prints anything (a fix agent dispatched this tick
+      died mid-edit), do not merge this PR this tick and never add
+      `--force` — a later tick's stranded-work check owns it.
    2. Merge: `gh pr merge <n> --squash --delete-branch`.
    3. Verify the merge independently: `gh pr view <n> --json state`
       must report `MERGED`. Trust this, NOT the merge command's exit
@@ -239,7 +366,11 @@ For each owned PR, in order:
       remains). If state is NOT `MERGED`, the merge genuinely failed:
       leave the PR for the next tick and report it in the run summary.
    After a verified merge, for EACH remaining open owned PR: in its
-   worktree, `git fetch origin && git merge origin/main`.
+   worktree, `git fetch origin && git merge origin/main`. Skip any
+   worktree the stranded-work check skipped this tick, or whose
+   `status --porcelain` is not empty, and name it in the run summary —
+   never merge into a dirty tree. That PR stays behind `main` until a
+   later sync or its own CI catches it.
    If the coverage floors in `ui/vitest.config.ts` conflict, resolve by
    running `npm run test:coverage` on the merged tree and setting floors
    just below the NEW actual numbers — never keep either side blindly.
@@ -802,8 +933,9 @@ hands over the kept branch and/or patch.
    forgot.
 4. Print a run summary: PRs merged / updated / awaiting checks, fix and
    review agents dispatched, issues claimed, issues filed,
-   ownership-signal mismatches left for a human (Phase A), orphaned
-   kept branches (step 2), anything skipped and why. This lands in the
+   ownership-signal mismatches left for a human (Phase A), stranded
+   work set aside or skipped (Phase A, with PR numbers and patch paths),
+   orphaned kept branches (step 2), anything skipped and why. This lands in the
    dispatcher's log for the human.
    Include failed worker dispatches with their measured state, review
    gates postponed (with PR numbers), plan-first selections dropped for
@@ -888,4 +1020,6 @@ hands over the kept branch and/or patch.
 - WORKTREE_PATH for fix agents is `../kari-website-<slug>` relative to
   the repo root (derive the slug from the branch name `agent/<slug>`).
   If the worktree is missing (e.g. laptop cleanup), recreate it first:
-  `git worktree add ../kari-website-<slug> agent/<slug>`.
+  `git worktree add ../kari-website-<slug> agent/<slug>`. A fix agent
+  goes only into a worktree the Phase A stranded-work check passed or
+  cleaned this tick; a just-recreated worktree is clean by construction.

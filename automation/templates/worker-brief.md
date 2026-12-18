@@ -171,6 +171,13 @@ the exception in the doc.
 
 ## Opening the PR
 
+- Opening the PR is the LAST thing you do. Everything is committed and
+  pushed BEFORE `gh pr create`; after `gh pr create` and the `agent-pr`
+  label, the only thing left is the final report. If you notice more to
+  do once the PR is open, either finish it completely — committed and
+  pushed — before reporting, or put it under `next-steps`. Never leave
+  edits in the tree: an agent that ends mid-edit strands unpushed code
+  where the next fix agent would test it.
 - Push `agent/{{SLUG}}` and open a PR against `main` with `gh pr create`.
 - Title must work as a squash-commit subject.
 - Body: what and why, `Closes #N` for every issue addressed, what you
@@ -184,14 +191,19 @@ the exception in the doc.
   pipeline; the pipeline may review and merge it" --color 1D76DB`.
   The orchestrator only shepherds and merges PRs carrying this label —
   without it your PR sits unowned until a human intervenes.
-- Leave the worktree in place — follow-up fix agents reuse it. Do not
-  merge, do not enable auto-merge, do not wait for checks.
+- Leave the worktree in place and clean — follow-up fix agents reuse
+  it. The last command before your report is `git status --porcelain`
+  run in your worktree, and it must print nothing: delete throwaway
+  probes and scratch files, commit and push anything that belongs. Do
+  not merge, do not enable auto-merge, do not wait for checks.
 
 ## Final report (your return value — structured, no prose padding)
 
 - `pr`: PR number and URL (or `none` + why, if blocked).
 - `shipped`: 1-3 sentences on what changed.
 - `verified`: exactly which commands/checks you ran and their outcomes.
+- `worktree`: `clean`, or the `status --porcelain` listing with one
+  line on why.
 - `next-steps`: natural follow-ups worth their own issues.
 - `tech-debt`: debt you saw or created (with file paths).
 - `problems`: anything that slowed you down (flaky tooling, confusing
