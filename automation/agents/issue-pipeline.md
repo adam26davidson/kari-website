@@ -208,14 +208,34 @@ whole window.
   agent's tree goes quiet once the window passes, and a later tick sets
   it aside; nothing is lost meanwhile, since a skipped PR cannot merge.
 - `uncommitted=yes` and all three are `no` → set it aside. The order
-  is the invariant: patch, check, and only then clean.
+  is the invariant: patch, check, record, and only then clean — so a
+  tick killed between any two steps leaves either an untouched tree or
+  a posted record, never a clean tree whose only copy of the work is a
+  patch nothing points to.
   1. Record `git -C ../kari-website-<slug> rev-parse HEAD` (the base
      SHA) and `git -C ../kari-website-<slug> status --porcelain`.
   2. Save the patch with the command, and confirm it with the
      non-empty / mentions-every-path check, from the **Uncommitted
      changes** rescue in Phase B, to the same
      `$STATE/wip/<slug>-<UTC stamp>.patch` naming.
-  3. Only after the patch passes that check:
+  3. Only after the patch passes that check, comment on the PR, headed
+     exactly `## Stranded uncommitted work`: this tick's UTC time, the
+     base SHA, the patch path, the `status --porcelain` listing, and
+     that the worktree is being restored to that SHA. Paths only —
+     never paste the diff: the repository is public, and an untracked
+     file may be something never meant to be published. Confirm the
+     `gh pr comment` succeeded before going on; if it failed, nothing
+     has been touched yet — stop here and treat it as a failure before
+     the record (below). This comment is the record; from here on it
+     stays outstanding until resolved (below), whatever happens to this
+     tick. (A tick killed after the record but before the reset leaves
+     the tree dirty, so the next tick records the same work again; the
+     fix agent resolves both records. A duplicate costs a comment; a
+     missing record costs the work.)
+  4. If the PR carries `agent:reviewed`, remove it now, so whatever the
+     fix agent decides, the gate runs again before a merge — without
+     depending on a report that a dead fix agent never sends.
+  5. Only after the record is posted:
      `git -C ../kari-website-<slug> reset --hard HEAD &&
      git -C ../kari-website-<slug> clean -fd`, then confirm
      `status --porcelain` prints nothing. `reset` before `clean`: the
@@ -223,29 +243,38 @@ whole window.
      `reset` clears. Never give `clean` `-x` — ignored files
      (`node_modules`, `dist`, `coverage`) are the worktree's installed
      setup, not leftovers.
-  4. Comment on the PR, headed exactly `## Stranded uncommitted work`:
-     this tick's UTC time, the base SHA, the patch path, the
-     `status --porcelain` listing, and that the worktree was restored to
-     that SHA. Paths only — never paste the diff: the repository is
-     public, and an untracked file may be something never meant to be
-     published. This comment is the record; it stays outstanding until
-     resolved (below), whatever happens to this tick.
-  5. If the PR carries `agent:reviewed`, remove it now, so whatever the
-     fix agent decides, the gate runs again before a merge — without
-     depending on a report that a dead fix agent never sends.
-- The patch fails its check, or `reset` / `clean` fails → do NOT fall
-  back to the stale-claim rescue's WIP commit: that is safe only on a
-  branch with no PR, and here it would push unreviewed work into one.
-  Leave the worktree exactly as found, skip the PR for the tick (as for
-  a live session above), and comment headed `## Stranded work not set
+- Failure BEFORE the record (the patch fails its check, or the record
+  comment fails to post) → nothing has been touched. Do NOT fall back
+  to the stale-claim rescue's WIP commit: that is safe only on a branch
+  with no PR, and here it would push unreviewed work into one. Leave
+  the worktree exactly as found, skip the PR for the tick (as for a
+  live session above), and comment headed `## Stranded work not set
   aside` with the facts and why — at most one such comment per head
   commit, matched the same way as `## Code review postponed` in step 3
   — and name it in the run summary.
+- Failure AFTER the record (`reset` or `clean` exits non-zero, or
+  `status --porcelain` still prints something — e.g. an untracked
+  directory holding its own `.git`, which `clean -fd` leaves without
+  complaint) → the record stands and stays outstanding: its patch holds
+  everything the reset discarded. Do not escalate the clean (no `-ff`,
+  no `rm`): what survived is exactly what the patch did not capture (a
+  nested repository's contents are not in its diff), so deleting it
+  would lose it. Skip the PR for the tick; comment headed `## Stranded
+  work restore incomplete` naming the record's patch path and the
+  remaining `status --porcelain` listing; raise a `needs-human` ask
+  (see "Asking the maintainer") to move or commit that residue out of
+  `../kari-website-<slug>`; and name it in the run summary. On later
+  ticks, a PR whose newest outstanding record is followed by a
+  `## Stranded work restore incomplete` comment naming its patch path
+  is NOT set aside again while `uncommitted=yes` — that would only
+  re-capture the residue and stack records — and stays skipped; once
+  the residue is gone (`uncommitted=no`) the outstanding record is
+  handed to a fix agent as below.
 
 **Outstanding stranded work (every tick, from GitHub alone).** The
 hand-off to a fix agent is re-derived from the PR's comments each tick,
 never carried in memory, so a fix-agent call that fails or a tick that
-dies after the set-aside loses nothing. Read `gh pr view <n> --json
+dies once the record is posted loses nothing. Read `gh pr view <n> --json
 comments`: a `## Stranded uncommitted work` comment is OUTSTANDING
 until a later comment headed `## Stranded work resolved` names the same
 patch path (the fleet posts as the maintainer, so match the heading and

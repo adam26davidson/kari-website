@@ -383,6 +383,16 @@ expect_contains "$HERE/agents/issue-pipeline.md" \
   "the playbook clears stranded work by the heading the fix brief posts"
 expect_contains "$HERE/templates/fix-brief.md" '## Stranded work resolved' \
   "the fix brief posts the heading that clears a stranded-work record"
+# The record comes before the destructive reset: a tick killed between
+# the two must leave a record (and a dirty tree) rather than a clean
+# tree whose only copy of the work is a patch nothing points to.
+record_line="$(grep -nF -- '## Stranded uncommitted work' \
+  "$HERE/agents/issue-pipeline.md" | head -n1 | cut -d: -f1)"
+reset_line="$(grep -nF -- 'reset --hard HEAD' \
+  "$HERE/agents/issue-pipeline.md" | head -n1 | cut -d: -f1)"
+expect_eq "$([ -n "$record_line" ] && [ -n "$reset_line" ] &&
+  [ "$record_line" -lt "$reset_line" ] && echo before || echo after)" \
+  before "the playbook posts the stranded-work record before the reset"
 expect_contains "$HERE/templates/fix-brief.md" 'status --porcelain' \
   "the fix brief checks the worktree before working"
 expect_contains "$HERE/templates/worker-brief.md" 'status --porcelain' \
