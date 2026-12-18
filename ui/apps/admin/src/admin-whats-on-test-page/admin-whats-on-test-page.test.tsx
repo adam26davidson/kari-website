@@ -60,9 +60,7 @@ describe("AdminWhatsOnTestPage", () => {
     ).toBeInTheDocument();
     // The section hook the e2e spec scopes its locators to, and no longer
     // the legacy translucent slab (#841).
-    expect(container.firstElementChild).toHaveClass(
-      "admin-whats-on-test-page",
-    );
+    expect(container.firstElementChild).toHaveClass("admin-whats-on-test-page");
     expect(container.firstElementChild).not.toHaveClass("admin-page-card");
 
     // Once the lookup settles, the result sits on the shadcn Card.
@@ -79,9 +77,7 @@ describe("AdminWhatsOnTestPage", () => {
     const { container } = render(<AdminWhatsOnTestPage />);
 
     await screen.findByText("Change background photo");
-    expect(container.querySelectorAll(".whats-on-test-commit")).toHaveLength(
-      2,
-    );
+    expect(container.querySelectorAll(".whats-on-test-commit")).toHaveLength(2);
     expect(container.querySelectorAll(".whats-on-test-pr-link")).toHaveLength(
       1,
     );

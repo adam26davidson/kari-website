@@ -82,9 +82,7 @@ describe("OtherWorksItem", () => {
     );
 
     renderItem();
-    expect(
-      await screen.findByText("Failed to load post."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Failed to load post.")).toBeInTheDocument();
     // Never a silently empty body.
     expect(screen.queryByText("A Published Post")).not.toBeInTheDocument();
   });
@@ -98,9 +96,7 @@ describe("OtherWorksItem", () => {
     await userEvent.click(await screen.findByText("Retry"));
 
     expect(await screen.findByText("Post body")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Failed to load post."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Failed to load post.")).not.toBeInTheDocument();
   });
 
   it("shows an error state when the list fetch fails", async () => {
@@ -109,9 +105,7 @@ describe("OtherWorksItem", () => {
     );
 
     renderItem();
-    expect(
-      await screen.findByText("Failed to load post."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Failed to load post.")).toBeInTheDocument();
   });
 
   it("retries the fetch and recovers when Retry is clicked", async () => {
@@ -123,9 +117,7 @@ describe("OtherWorksItem", () => {
     await userEvent.click(await screen.findByText("Retry"));
 
     expect(await screen.findByText("Post body")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Failed to load post."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Failed to load post.")).not.toBeInTheDocument();
   });
 });
 
@@ -161,9 +153,10 @@ describe("OtherWorksItem with a preview draft", () => {
   it("renders the draft at once, with no loading state", () => {
     renderWithDraft(draft);
 
-    expect(
-      screen.getByRole("link", { name: "A Draft Title" }),
-    ).toHaveAttribute("href", "/blog/post-1");
+    expect(screen.getByRole("link", { name: "A Draft Title" })).toHaveAttribute(
+      "href",
+      "/blog/post-1",
+    );
     expect(screen.getByText("Draft body")).toBeInTheDocument();
     expect(screen.getByText(formatPostDate(draft.date))).toBeInTheDocument();
     expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
@@ -183,7 +176,8 @@ describe("OtherWorksItem with a preview draft", () => {
   it("sanitizes the draft's HTML", () => {
     const { container } = renderWithDraft({
       ...draft,
-      content: '<p>ok</p><script>window.pwned = 1</script><img src="x" onerror="alert(1)">',
+      content:
+        '<p>ok</p><script>window.pwned = 1</script><img src="x" onerror="alert(1)">',
     });
 
     expect(screen.getByText("ok")).toBeInTheDocument();

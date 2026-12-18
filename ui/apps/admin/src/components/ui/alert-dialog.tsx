@@ -23,7 +23,9 @@ import { cn } from "./cn";
  * dialog — behind the overlay, inside the tree Radix has just marked
  * aria-hidden. It takes `asChild` so the No button is still a `Button`.
  */
-export function AlertDialog(props: React.ComponentProps<typeof Primitive.Root>) {
+export function AlertDialog(
+  props: React.ComponentProps<typeof Primitive.Root>,
+) {
   return <Primitive.Root data-slot="alert-dialog" {...props} />;
 }
 

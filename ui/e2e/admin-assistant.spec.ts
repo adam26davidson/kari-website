@@ -46,9 +46,9 @@ test.describe("admin: the helper", () => {
     await expect(panel(page)).toContainText("Everything else works as usual");
 
     // Nothing to type into when there is nobody to talk to.
-    await expect(
-      panel(page).getByRole("button", { name: "Send" }),
-    ).toHaveCount(0);
+    await expect(panel(page).getByRole("button", { name: "Send" })).toHaveCount(
+      0,
+    );
   });
 
   test("opens straight away when the url asks it to", async ({ page }) => {

@@ -612,7 +612,7 @@ export function Tiptap({
       editor.view.dispatch(
         editor.state.tr
           .setMeta("preventUpdate", true)
-          .setMeta("addToHistory", false)
+          .setMeta("addToHistory", false),
       );
     },
     onUpdate: ({ editor }) => {

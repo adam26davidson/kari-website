@@ -54,9 +54,7 @@ describe("HaikuPage", () => {
     await userEvent.click(await screen.findByText("Retry"));
 
     expect(await screen.findByText("an old silent pond")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Failed to load haiku."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Failed to load haiku.")).not.toBeInTheDocument();
     expect(HaikuService.getListFromS3).toHaveBeenCalledTimes(2);
   });
 

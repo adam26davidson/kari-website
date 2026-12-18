@@ -61,9 +61,8 @@ const initialStates = (): Record<string, SampleState> =>
  * to have four choices that are secretly one is not.
  */
 function useSampleStates(): Record<string, SampleState> {
-  const [states, setStates] = useState<Record<string, SampleState>>(
-    initialStates,
-  );
+  const [states, setStates] =
+    useState<Record<string, SampleState>>(initialStates);
 
   useEffect(() => {
     const timers: Array<number> = [];
@@ -78,9 +77,7 @@ function useSampleStates(): Record<string, SampleState> {
      */
     const giveUpWaiting = (id: string) =>
       setStates((previous) =>
-        previous[id] === "loading"
-          ? { ...previous, [id]: "failed" }
-          : previous,
+        previous[id] === "loading" ? { ...previous, [id]: "failed" } : previous,
       );
 
     for (const pairing of FONT_PAIRINGS) {
@@ -186,8 +183,8 @@ function PairingOption({
               </span>
               {state === "failed" && (
                 <span className="text-muted-foreground font-sans text-xs [overflow-wrap:anywhere]">
-                  This lettering is still on its way, so the sample may not
-                  be showing it yet.
+                  This lettering is still on its way, so the sample may not be
+                  showing it yet.
                 </span>
               )}
             </>
@@ -227,8 +224,8 @@ export function FontPairingSection({
       <h3 className="text-foreground font-serif text-xl italic">Fonts</h3>
       <p className="text-muted-foreground max-w-[60ch] font-sans text-sm leading-relaxed">
         The typefaces the site&apos;s pages are written in. Each one below is
-        shown in its own lettering, so you can pick the one that reads the
-        way you want; the first is what the site has always used.
+        shown in its own lettering, so you can pick the one that reads the way
+        you want; the first is what the site has always used.
       </p>
 
       <div className="grid w-full min-w-0 gap-3 sm:grid-cols-2">

@@ -19,7 +19,9 @@ UI:
 - `npm run build` / `npm run build:test` — production / test-env build
   (both apps into one `ui/dist`)
 - `npm run preview` — serve a built `ui/dist` on 4173
-- `npm run lint` — eslint
+- `npm run lint` — eslint, then `npm run format:check` (prettier over
+  every file in `ui/` that `ui/.gitignore` doesn't exclude);
+  `npm run format` rewrites those files in place to fix a failure
 - `npm run typecheck` — app code, tests and vite configs;
   `npm run typecheck:e2e` — Playwright specs and `.mjs` node scripts;
   `npm run typecheck:all` — both
@@ -279,7 +281,11 @@ These working practices apply regardless of the coding agent:
 - TypeScript: Use strict typing with interfaces (see models.ts)
 - React components: Use functional components with typed props
 - CSS: Each component has its own CSS file
-- Formatting: 2 space indentation, 80 character line width
+- Formatting: 2 space indentation, 80 character line width. Prettier
+  (`ui/.prettierrc.json`) owns UI formatting and `npm run lint` enforces
+  it, so run `npm run format` rather than hand-fixing a format failure.
+  Prettier does not wrap comments or string literals: keep those under
+  80 columns yourself.
 - File naming: kebab-case with extension matching content (.tsx, .css)
 - Directory naming: kebab-case for component directories and files
 - Exports: named exports only (no default exports)

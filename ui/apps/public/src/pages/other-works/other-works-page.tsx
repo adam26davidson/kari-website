@@ -17,9 +17,7 @@ export function OtherWorksPage() {
       fetchList={BlogService.getPublicListFromS3}
       errorMessage="Failed to load posts."
       draft={draft}
-      renderItem={(post) => (
-        <BlogPostSummary post={post} />
-      )}
+      renderItem={(post) => <BlogPostSummary post={post} />}
     />
   );
 }

@@ -114,8 +114,8 @@ function ImageList({
           </p>
         ) : removed ? (
           <p className="text-muted-foreground font-sans text-sm">
-            These pictures are no longer in storage, so there is nothing left
-            to show.
+            These pictures are no longer in storage, so there is nothing left to
+            show.
           </p>
         ) : (
           <ul className="flex list-none flex-wrap gap-2 p-0">
@@ -270,9 +270,9 @@ export function AdminImageGcPage() {
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-7">
       <PageTitle>Image cleanup</PageTitle>
       <p className="text-muted-foreground font-sans text-sm leading-relaxed">
-        Finds pictures no page of the site uses any more, so storage stays
-        tidy. Previewing never deletes anything, and pictures uploaded in the
-        last hour are always kept.
+        Finds pictures no page of the site uses any more, so storage stays tidy.
+        Previewing never deletes anything, and pictures uploaded in the last
+        hour are always kept.
       </p>
       <Button onClick={() => runGc(true)}>Preview cleanup</Button>
       {error && (

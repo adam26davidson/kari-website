@@ -186,7 +186,10 @@ async function createBucketWithRetry() {
 export async function seed() {
   await createBucketWithRetry();
   await client.send(
-    new PutBucketPolicyCommand({ Bucket: S3_BUCKET, Policy: PUBLIC_READ_POLICY }),
+    new PutBucketPolicyCommand({
+      Bucket: S3_BUCKET,
+      Policy: PUBLIC_READ_POLICY,
+    }),
   );
   for (const object of SEED_OBJECTS) {
     await client.send(

@@ -202,7 +202,9 @@ describe("useAssistantSession", () => {
       turnsRemaining: 30,
     });
 
-    const { result } = setup(fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }));
+    const { result } = setup(
+      fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    );
     act(() => result.current.begin());
 
     await waitFor(() => expect(result.current.phase).toBe("ready"));
@@ -685,7 +687,11 @@ describe("useAssistantSession", () => {
         {
           role: "assistant",
           text: "Filed — I'll make sure it gets looked at.",
-          issue: { number: 7, url: "https://example.test/7", title: DRAFT.title },
+          issue: {
+            number: 7,
+            url: "https://example.test/7",
+            title: DRAFT.title,
+          },
         },
       ],
       turnsRemaining: 39,
@@ -695,7 +701,9 @@ describe("useAssistantSession", () => {
     const { result } = setup();
     act(() => result.current.begin());
     await waitFor(() => expect(result.current.canFile).toBe(true));
-    await act(async () => void (await result.current.send("Photos are sideways", {})));
+    await act(
+      async () => void (await result.current.send("Photos are sideways", {})),
+    );
 
     // The helper's tool can do no more than this: put a card on screen.
     expect(result.current.draft).toEqual(DRAFT);
@@ -829,7 +837,9 @@ describe("useAssistantSession", () => {
       draft: DRAFT,
     });
 
-    const { result } = setup(fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }));
+    const { result } = setup(
+      fakeStorage({ [SESSION_ID_LOCAL_STORAGE_KEY]: "old" }),
+    );
     act(() => result.current.begin());
 
     // A decision she was partway through is not lost to a page reload.

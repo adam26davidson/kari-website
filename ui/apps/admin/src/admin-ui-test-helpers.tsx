@@ -19,7 +19,9 @@ import { AssistantProvider } from "./assistant/assistant-provider";
 export interface AdminUiMock extends AdminUi {
   showLoading: Mock<(message: string, progress?: number) => void>;
   hideLoading: Mock<() => void>;
-  confirm: Mock<(message: string, onYes: () => void, onNo?: () => void) => void>;
+  confirm: Mock<
+    (message: string, onYes: () => void, onNo?: () => void) => void
+  >;
   notify: Mock<(message: string, type?: "success" | "error") => void>;
 }
 

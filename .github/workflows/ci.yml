@@ -106,7 +106,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
+      # `lint` is eslint followed by `format:check` (prettier), so this one
+      # step is also the formatting gate (#367).
+      - name: Lint and format check
         run: npm run lint
 
       # `npm run build` below type-checks every workspace's source on its

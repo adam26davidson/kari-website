@@ -134,6 +134,4 @@ export const isPreviewReadyMessage = (
 export const isPreviewOverridesMessage = (
   data: unknown,
 ): data is PreviewOverridesMessage =>
-  isRecord(data) &&
-  data.type === PREVIEW_OVERRIDES &&
-  isRecord(data.overrides);
+  isRecord(data) && data.type === PREVIEW_OVERRIDES && isRecord(data.overrides);

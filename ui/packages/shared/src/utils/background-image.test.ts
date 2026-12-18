@@ -30,9 +30,7 @@ describe("validateBackgroundImage", () => {
     await expect(validateBackgroundImage(file)).rejects.toThrow(
       BackgroundImageError,
     );
-    await expect(validateBackgroundImage(file)).rejects.toThrow(
-      /not an image/,
-    );
+    await expect(validateBackgroundImage(file)).rejects.toThrow(/not an image/);
   });
 
   it("rejects files that cannot be decoded as an image", async () => {

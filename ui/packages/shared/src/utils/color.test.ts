@@ -173,9 +173,9 @@ describe("resolveHeaderColors", () => {
   });
 
   it("splits a stored bar colour into its colour and opacity", () => {
-    expect(
-      resolveHeaderColors({ headerBackgroundColor: "#10203080" }),
-    ).toEqual({ ...DEFAULTS, background: "#102030", backgroundAlpha: 128 / 255 });
+    expect(resolveHeaderColors({ headerBackgroundColor: "#10203080" })).toEqual(
+      { ...DEFAULTS, background: "#102030", backgroundAlpha: 128 / 255 },
+    );
   });
 
   it("resolves each field independently of the other two", () => {
@@ -227,4 +227,3 @@ describe("headerContrast", () => {
     ).toBeGreaterThan(CONTRAST_AA);
   });
 });
-

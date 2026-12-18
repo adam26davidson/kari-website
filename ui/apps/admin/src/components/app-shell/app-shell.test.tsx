@@ -43,9 +43,9 @@ function renderShellAt(width: number) {
 
 /** The section links, whichever of the three navs is mounted. */
 const sectionLinks = () =>
-  within(screen.getByRole("navigation", { name: "Your workshop" })).getAllByRole(
-    "link",
-  );
+  within(
+    screen.getByRole("navigation", { name: "Your workshop" }),
+  ).getAllByRole("link");
 
 beforeEach(() => {
   vi.mocked(useAdminAccount).mockReturnValue({
@@ -64,18 +64,22 @@ describe("the admin shell at each width", () => {
     ["desktop", 1440],
     ["tablet", 900],
     ["phone", 390],
-  ])("mounts exactly one nav and one link per section at %s", async (_at, width) => {
-    const user = renderShellAt(width);
-    if (width < 768) {
-      // The phone's nav lives behind the hamburger; open it first.
-      await user.click(screen.getByRole("button", { name: "Menu" }));
-    }
-    expect(screen.getAllByRole("navigation", { name: "Your workshop" }))
-      .toHaveLength(1);
-    expect(document.querySelectorAll(".admin-menu-item")).toHaveLength(
-      PAGES_FIXTURE.length,
-    );
-  });
+  ])(
+    "mounts exactly one nav and one link per section at %s",
+    async (_at, width) => {
+      const user = renderShellAt(width);
+      if (width < 768) {
+        // The phone's nav lives behind the hamburger; open it first.
+        await user.click(screen.getByRole("button", { name: "Menu" }));
+      }
+      expect(
+        screen.getAllByRole("navigation", { name: "Your workshop" }),
+      ).toHaveLength(1);
+      expect(document.querySelectorAll(".admin-menu-item")).toHaveLength(
+        PAGES_FIXTURE.length,
+      );
+    },
+  );
 
   it.each([
     ["desktop", 1440],
@@ -125,7 +129,10 @@ describe("the admin shell at each width", () => {
   ])("carries the page's one h1 at %s", (_at, width) => {
     renderShellAt(width);
     expect(
-      screen.getAllByRole("heading", { level: 1, name: "Kari Davidson - Admin" }),
+      screen.getAllByRole("heading", {
+        level: 1,
+        name: "Kari Davidson - Admin",
+      }),
     ).toHaveLength(1);
   });
 
@@ -187,7 +194,9 @@ describe("the tablet icon rail", () => {
       ["type sizes", /^text-(xs|sm|base|lg|\[)/],
     ] as const) {
       const values = new Set(entries.map(classMatching(pattern)));
-      expect(values.size, `rail pill ${what}: ${[...values].join(", ")}`).toBe(1);
+      expect(values.size, `rail pill ${what}: ${[...values].join(", ")}`).toBe(
+        1,
+      );
       expect([...values][0]).toBeDefined();
     }
   });
@@ -282,10 +291,9 @@ describe("the phone shell", () => {
     // By the workshop's own Home, not the public site's — the merged menu
     // lists a link of that name in each half.
     await user.click(
-      within(screen.getByRole("navigation", { name: "Your workshop" })).getByRole(
-        "link",
-        { name: "Home" },
-      ),
+      within(
+        screen.getByRole("navigation", { name: "Your workshop" }),
+      ).getByRole("link", { name: "Home" }),
     );
 
     expect(screen.getByText("page content")).toBeInTheDocument();

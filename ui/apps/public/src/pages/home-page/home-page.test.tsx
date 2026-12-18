@@ -56,9 +56,7 @@ describe("Home", () => {
 
   it("renders the blurb after a successful fetch", async () => {
     render(<Home />);
-    expect(
-      await screen.findByText("Welcome to the site"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Welcome to the site")).toBeInTheDocument();
   });
 
   it("shows an error state instead of the spinner when the load fails", async () => {
@@ -81,9 +79,7 @@ describe("Home", () => {
     render(<Home />);
     await userEvent.click(await screen.findByText("Retry"));
 
-    expect(
-      await screen.findByText("Welcome to the site"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Welcome to the site")).toBeInTheDocument();
     expect(
       screen.queryByText("Failed to load home page."),
     ).not.toBeInTheDocument();
@@ -109,7 +105,11 @@ describe("Home inside the admin's preview pane", () => {
   });
 
   it("renders the draft blurb rather than the deployed one", async () => {
-    renderWithDraft({ photo: "kari.jpg", blurb: "Unsaved words", photoFile: null });
+    renderWithDraft({
+      photo: "kari.jpg",
+      blurb: "Unsaved words",
+      photoFile: null,
+    });
 
     expect(await screen.findByText("Unsaved words")).toBeInTheDocument();
     expect(screen.queryByText("Welcome to the site")).not.toBeInTheDocument();
@@ -129,7 +129,11 @@ describe("Home inside the admin's preview pane", () => {
   });
 
   it("falls back to the stored photo when none has been picked", () => {
-    renderWithDraft({ photo: "kari.jpg", blurb: "Just new words", photoFile: null });
+    renderWithDraft({
+      photo: "kari.jpg",
+      blurb: "Just new words",
+      photoFile: null,
+    });
 
     const img = document.querySelector("img");
     expect(img?.src).toMatch(/\/images\/kari\.jpg\/original\.jpg$/);

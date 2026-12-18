@@ -154,7 +154,11 @@ describe("AssistantService.fileIssue", () => {
         {
           role: "assistant" as const,
           text: "Filed",
-          issue: { number: 7, url: "https://example.test/7", title: "Sideways" },
+          issue: {
+            number: 7,
+            url: "https://example.test/7",
+            title: "Sideways",
+          },
         },
       ],
     };

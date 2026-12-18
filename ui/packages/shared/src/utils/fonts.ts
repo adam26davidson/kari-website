@@ -244,7 +244,10 @@ async function loadPairingFontFaces(
   if (!document.fonts) return;
   await stylesheetParsed(link);
   await Promise.all([
-    document.fonts.load(`${pairing.displayWeight} 1em ${pairing.bodyFamily}`, text),
+    document.fonts.load(
+      `${pairing.displayWeight} 1em ${pairing.bodyFamily}`,
+      text,
+    ),
     document.fonts.load(`1em ${pairing.uiFamily}`, text),
   ]);
 }

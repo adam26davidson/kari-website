@@ -161,7 +161,10 @@ export function headerContrast(colors: HeaderColors): {
   title: number;
   nav: number;
 } {
-  const bar: Rgba = { ...channelsOf(colors.background), a: colors.backgroundAlpha };
+  const bar: Rgba = {
+    ...channelsOf(colors.background),
+    a: colors.backgroundAlpha,
+  };
   const overWhite = compositeOver(bar, { r: 255, g: 255, b: 255 });
   const overBlack = compositeOver(bar, { r: 0, g: 0, b: 0 });
   const worst = (foreground: string) =>

@@ -40,13 +40,13 @@ describe("the header title's heading chrome", () => {
     TITLE_CLASSES.flatMap((className) =>
       NEUTRALIZED.map((property): [string, string] => [className, property]),
     ),
-  )("%s states its own %s rather than the <h1> default", (
-    className,
-    property,
-  ) => {
-    const declaring = rulesFor(className)
-      .filter((rule) => declaration(rule.block, property) !== undefined)
-      .map(label);
-    expect(declaring).not.toHaveLength(0);
-  });
+  )(
+    "%s states its own %s rather than the <h1> default",
+    (className, property) => {
+      const declaring = rulesFor(className)
+        .filter((rule) => declaration(rule.block, property) !== undefined)
+        .map(label);
+      expect(declaring).not.toHaveLength(0);
+    },
+  );
 });

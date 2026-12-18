@@ -45,7 +45,10 @@ export function AppShell({
           onToggleMenu={() => setMenuOpen(!menuOpen)}
         />
         {menuOpen ? (
-          <AdminMobileMenu pages={pages} onNavigate={() => setMenuOpen(false)} />
+          <AdminMobileMenu
+            pages={pages}
+            onNavigate={() => setMenuOpen(false)}
+          />
         ) : (
           <main className="admin-content">{children}</main>
         )}

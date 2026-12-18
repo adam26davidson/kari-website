@@ -41,12 +41,7 @@ export function PublicListPage<T extends { id: string }>({
   renderItem,
   draft,
 }: PublicListPageProps<T>) {
-  const {
-    data: items,
-    isLoading,
-    loadFailed,
-    load,
-  } = useS3Load(fetchList, []);
+  const { data: items, isLoading, loadFailed, load } = useS3Load(fetchList, []);
 
   // Memoised so every entry keeps its identity between renders: item
   // components key effects on their item's fields (photography's object

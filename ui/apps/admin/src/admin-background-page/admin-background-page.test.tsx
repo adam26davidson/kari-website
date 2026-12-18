@@ -57,11 +57,7 @@ vi.mock("@kari/shared/utils/background-image", async (importOriginal) => ({
 vi.mock("../hooks/use-admin-token", () => import("../hooks/mock-admin-token"));
 
 function renderPage() {
-  return renderAdminPage(
-    <AdminBackgroundPage />,
-    "/:section",
-    "/background",
-  );
+  return renderAdminPage(<AdminBackgroundPage />, "/:section", "/background");
 }
 
 // The page runs TWO independent loads: the settings (which the heading
@@ -93,10 +89,7 @@ beforeEach(() => {
     backgroundPhoto: "current.webp",
   });
   vi.mocked(SiteSettingsService.update).mockResolvedValue(undefined);
-  vi.mocked(ImageService.list).mockResolvedValue([
-    "current.webp",
-    "other.jpg",
-  ]);
+  vi.mocked(ImageService.list).mockResolvedValue(["current.webp", "other.jpg"]);
   vi.mocked(ImageService.upload).mockResolvedValue("uploaded.webp");
   vi.mocked(ImageService.setPublished).mockResolvedValue(undefined);
   // Validation passes in these tests; its rejections are exercised below.
@@ -275,9 +268,7 @@ describe("AdminBackgroundPage saving", () => {
   it("publishes a picked existing image before referencing it", async () => {
     const { notify } = await renderLoaded();
 
-    fireEvent.click(
-      screen.getByLabelText("Use other.jpg as the background"),
-    );
+    fireEvent.click(screen.getByLabelText("Use other.jpg as the background"));
     fireEvent.click(screen.getByText("Save"));
 
     await waitFor(() =>
@@ -294,17 +285,18 @@ describe("AdminBackgroundPage saving", () => {
       expect.any(Function),
     );
     // The image must be public before the settings reference it.
-    const publishOrder =
-      vi.mocked(ImageService.setPublished).mock.invocationCallOrder[0];
-    const updateOrder =
-      vi.mocked(SiteSettingsService.update).mock.invocationCallOrder[0];
+    const publishOrder = vi.mocked(ImageService.setPublished).mock
+      .invocationCallOrder[0];
+    const updateOrder = vi.mocked(SiteSettingsService.update).mock
+      .invocationCallOrder[0];
     expect(publishOrder).toBeLessThan(updateOrder);
   });
 
   it("validates and uploads the untouched file before saving the settings", async () => {
     const { notify, container } = await renderAndPickFile();
-    const picked = (container.querySelector('input[type="file"]') as
-      HTMLInputElement).files![0];
+    const picked = (
+      container.querySelector('input[type="file"]') as HTMLInputElement
+    ).files![0];
 
     fireEvent.click(screen.getByText("Save"));
 
@@ -324,10 +316,10 @@ describe("AdminBackgroundPage saving", () => {
       { backgroundPhoto: "uploaded.webp" },
       expect.any(Function),
     );
-    const uploadOrder =
-      vi.mocked(ImageService.upload).mock.invocationCallOrder[0];
-    const updateOrder =
-      vi.mocked(SiteSettingsService.update).mock.invocationCallOrder[0];
+    const uploadOrder = vi.mocked(ImageService.upload).mock
+      .invocationCallOrder[0];
+    const updateOrder = vi.mocked(SiteSettingsService.update).mock
+      .invocationCallOrder[0];
     expect(uploadOrder).toBeLessThan(updateOrder);
     // The upload was already published; no separate publish call.
     expect(ImageService.setPublished).not.toHaveBeenCalled();
@@ -612,9 +604,7 @@ describe("AdminBackgroundPage unsaved-changes guard", () => {
 
   it("asks before discarding an unsaved background choice", async () => {
     const { adminUi, router } = await renderLoaded();
-    fireEvent.click(
-      screen.getByLabelText("Use other.jpg as the background"),
-    );
+    fireEvent.click(screen.getByLabelText("Use other.jpg as the background"));
 
     await navigateInTest(router, "/haiku");
 

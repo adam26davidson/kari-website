@@ -43,9 +43,9 @@ function sourceFiles(dir: string): string[] {
 /** Every module specifier imported (statically or dynamically) by a file. */
 function importsOf(path: string): string[] {
   const source = readFileSync(`${UI_ROOT}${path}`, "utf-8");
-  return [
-    ...source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g),
-  ].map((match) => match[1]);
+  return [...source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map(
+    (match) => match[1],
+  );
 }
 
 /** [file, specifier] for every import in every source file under `dir`. */

@@ -161,9 +161,9 @@ describe("AdminImageGcPage dry run", () => {
 
     await clickPreview();
 
-    expect(
-      group("No longer used — would be deleted")?.textContent,
-    ).toContain("(2)");
+    expect(group("No longer used — would be deleted")?.textContent).toContain(
+      "(2)",
+    );
     expect(group("Uploaded in the last hour — kept")?.textContent).toContain(
       "(1)",
     );

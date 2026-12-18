@@ -63,8 +63,7 @@ export const E2E_COMMIT_SHA = "e2e11ead0000000000000000000000000000cafe";
  * failure above in any checkout whose directory STARTS with `admin-`.
  * So a wildcard here is `[^\\/]*`, never `.*`.
  */
-const SPEC = (pattern: RegExp) =>
-  new RegExp(`[\\\\/]${pattern.source}$`);
+const SPEC = (pattern: RegExp) => new RegExp(`[\\\\/]${pattern.source}$`);
 
 const hasAuthCredentials = Boolean(
   process.env.E2E_AUTH0_USERNAME && process.env.E2E_AUTH0_PASSWORD,

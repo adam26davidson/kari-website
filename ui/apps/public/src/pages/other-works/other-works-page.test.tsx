@@ -84,9 +84,7 @@ describe("OtherWorksPage", () => {
     expect(
       await screen.findByRole("link", { name: "First Post" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText("Failed to load posts."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Failed to load posts.")).not.toBeInTheDocument();
     expect(BlogService.getPublicListFromS3).toHaveBeenCalledTimes(2);
   });
 
