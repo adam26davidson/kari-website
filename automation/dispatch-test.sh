@@ -366,6 +366,19 @@ expect_eq "$(sed -n 's/^TICK_LOG: //p' "$w/stub-out")" \
 # put a killed tick back to tick_log=none.
 expect_contains "$HERE/agents/issue-pipeline.md" 'KARI_AUTOMATION_TICK_LOG' \
   "the issue-pipeline playbook writes its claim line through the variable"
+# Stranded work in an open PR's worktree (#376): the heading is the
+# hand-off between the playbook, the PR comment it posts and the fix
+# brief that acts on it, so a rename on one side silently drops the
+# set-aside patch on the floor.
+expect_contains "$HERE/agents/issue-pipeline.md" \
+  '## Stranded uncommitted work' \
+  "the playbook records stranded work under the heading the fix brief handles"
+expect_contains "$HERE/templates/fix-brief.md" 'Stranded uncommitted work' \
+  "the fix brief handles the playbook's stranded-work item"
+expect_contains "$HERE/templates/fix-brief.md" 'status --porcelain' \
+  "the fix brief checks the worktree before working"
+expect_contains "$HERE/templates/worker-brief.md" 'status --porcelain' \
+  "the worker brief requires a clean worktree at return"
 
 w="$(new_work)"
 write_agent "$w" issue-pipeline.md issue-pipeline true 1h fable
