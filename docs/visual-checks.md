@@ -45,6 +45,15 @@ deliberately never API credits; skips with a notice when absent).
 Advisory means treat findings as a reviewer's notes — address or create
 github issues for them, but the job never blocks a merge.
 
+The Claude step occasionally fails without a usable result (#375; the
+cause is unknown and the action hides its output on a public repo). It is
+retried once. If both attempts fail, the sticky comment is replaced by one
+headed `## Visual review did not complete`, naming the commit and each
+attempt's result summary and linking the run; the check stays red. That
+comment lists no findings and is not a clean result: no screenshots were
+reviewed. Re-run the workflow (or push a commit — an empty one will do) to
+get a real review.
+
 To reproduce a finding CI reported, download the exact images the reviewer
 saw rather than recreating them locally:
 
