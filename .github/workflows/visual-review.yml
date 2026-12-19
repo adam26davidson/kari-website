@@ -201,8 +201,10 @@ jobs:
             Advisory only — it does not block merging.*"
 
       # The action writes its message log to the same RUNNER_TEMP path on
-      # every attempt, so keep the first attempt's copy for the note, and drop
-      # any half-written review so only the retry's own output gets posted.
+      # every attempt and reports whatever file sits there, so move the first
+      # attempt's log aside (a retry that dies early must not report it as
+      # its own), and drop any half-written review so only the retry's own
+      # output gets posted.
       - name: Set aside the failed attempt
         if: steps.review.outcome == 'failure'
         env:
@@ -210,7 +212,7 @@ jobs:
         run: |
           rm -f visual-review.md
           if [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then
-            cp "$EXECUTION_FILE" "$RUNNER_TEMP/review-attempt-1.json"
+            mv "$EXECUTION_FILE" "$RUNNER_TEMP/review-attempt-1.json"
           fi
 
       - name: Claude visual review (retry)
