@@ -103,6 +103,7 @@ w="$(new_work)"
 run_install "$w" --help
 expect_eq "$(cat "$w/exit-code")" 0 "--help exits 0"
 expect_contains "$w/out" "--dry-run" "--help mentions --dry-run"
+expect_contains "$w/out" "--check" "--help mentions --check"
 expect_eq "$(find "$w/units" -type f | wc -l)" 0 "--help writes no units"
 expect_eq "$(wc -c < "$w/stub.log")" 0 "--help runs no systemctl"
 
@@ -182,6 +183,58 @@ expect_eq "$(cat "$w/exit-code")" 0 "install over a stale unit exits 0"
 expect_not_contains "$w/units/kari-automation.timer" "stale nonsense" \
   "a drifted unit is overwritten"
 expect_contains "$w/out" "updated" "install reports the drifted unit updated"
+
+# 11. --check (#390) compares the installed units with the committed
+#     ones and nothing else: it exits 0 only when both match, 1 on drift,
+#     and never writes a unit or runs systemctl either way.
+w="$(new_work)"
+run_install "$w" --check
+expect_eq "$(cat "$w/exit-code")" 1 "--check on an empty unit dir exits 1"
+expect_contains "$w/out" "missing: $w/units/kari-automation.service" \
+  "--check names a missing unit"
+expect_eq "$(find "$w/units" -type f | wc -l)" 0 "--check writes no units"
+expect_eq "$(wc -c < "$w/stub.log")" 0 "--check runs no systemctl"
+
+w="$(new_work)"
+run_install "$w"
+: > "$w/stub.log"
+run_install "$w" --check
+expect_eq "$(cat "$w/exit-code")" 0 "--check after an install exits 0"
+expect_contains "$w/out" "unchanged: $w/units/kari-automation.service" \
+  "--check reports a matching service unchanged"
+expect_contains "$w/out" "in sync" "--check says the units are in sync"
+expect_eq "$(wc -c < "$w/stub.log")" 0 "an in-sync --check runs no systemctl"
+
+# Drift in the RENDERED service, not just the verbatim timer: the check
+# must render the template the way an install does ({{DISPATCH}} sits in
+# its header comment as well as in ExecStart), or a fresh install would
+# read as drifted — which the in-sync case above already rules out.
+echo "# a hand edit" >> "$w/units/kari-automation.service"
+run_install "$w" --check
+expect_eq "$(cat "$w/exit-code")" 1 "--check over a drifted unit exits 1"
+expect_contains "$w/out" "drifted: $w/units/kari-automation.service" \
+  "--check names the drifted unit"
+expect_contains "$w/out" "unchanged: $w/units/kari-automation.timer" \
+  "--check still reports the matching unit"
+expect_contains "$w/out" "automation/install-timer.sh" \
+  "--check says how to fix the drift"
+expect_contains "$w/units/kari-automation.service" "# a hand edit" \
+  "--check leaves the drifted unit as it found it"
+expect_eq "$(wc -c < "$w/stub.log")" 0 "a drifted --check runs no systemctl"
+
+# 12. A check that cannot run is not drift: exit 2, so a caller (the
+#     dispatcher's --status line) can say "could not check" rather than
+#     "drifted". A copy of the script outside any git checkout has no
+#     dispatcher to render ExecStart to.
+w="$(new_work)"
+mkdir -p "$w/copy/automation"
+cp "$INSTALL" "$w/copy/automation/install-timer.sh"
+STUB_LOG="$w/stub.log" KARI_SYSTEMD_USER_DIR="$w/units" \
+  KARI_SYSTEMCTL_BIN="$w/systemctl" \
+  bash "$w/copy/automation/install-timer.sh" --check > "$w/out" 2>&1
+expect_eq "$?" 2 "--check that cannot render the units exits 2"
+expect_contains "$w/out" "no executable dispatcher" \
+  "...and says why"
 
 echo
 if [ "$FAILURES" -gt 0 ]; then

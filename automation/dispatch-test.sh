@@ -68,6 +68,17 @@ exit 0
 EOF
 chmod +x "$QUIET_TELEGRAM"
 
+# The unit-drift check --status runs (install-timer.sh --check, #390)
+# reads the host's real ~/.config/systemd/user, so a test that reached it
+# would assert on whatever this laptop happens to have installed. Every
+# run gets an in-sync stub unless it names another via STUB_INSTALL_TIMER;
+# each stub prints nothing and exits with the code its name says.
+for rc in 0 1 2; do
+  printf '#!/usr/bin/env bash\nexit %s\n' "$rc" \
+    >"$TRIPWIRE_DIR/install-timer-$rc"
+  chmod +x "$TRIPWIRE_DIR/install-timer-$rc"
+done
+
 write_agent() { # <workdir> <filename> <name> <enabled> <every> <model>
   cat >"$1/agents/$2" <<EOF
 ---
@@ -87,6 +98,7 @@ run_dispatch() { # <workdir> [args...] — output in <workdir>/out
   local run_bin="${KARI_AUTOMATION_SYSTEMD_RUN_BIN:-/nonexistent/systemd-run}"
   local systemctl="${KARI_AUTOMATION_SYSTEMCTL_BIN:-/nonexistent/systemctl}"
   local bg_ceiling="${KARI_AUTOMATION_BG_WAIT_CEILING_MS:-5400000}"
+  local install_timer="${STUB_INSTALL_TIMER:-$TRIPWIRE_DIR/install-timer-0}"
   KARI_AUTOMATION_STATE_DIR="$work/state" \
   KARI_AUTOMATION_AGENTS_DIR="$work/agents" \
   KARI_AUTOMATION_PAUSE_FILE="$work/PAUSE" \
@@ -99,6 +111,7 @@ run_dispatch() { # <workdir> [args...] — output in <workdir>/out
   KARI_AUTOMATION_SELF_UPDATE="${SELF_UPDATE:-0}" \
   KARI_TELEGRAM_BOT_TOKEN='' KARI_TELEGRAM_CHAT_ID='' \
   KARI_AUTOMATION_TELEGRAM_BIN="${STUB_TELEGRAM:-$QUIET_TELEGRAM}" \
+  KARI_AUTOMATION_INSTALL_TIMER_BIN="$install_timer" \
   KARI_AUTOMATION_LOCK_ALERT_SLACK="${KARI_AUTOMATION_LOCK_ALERT_SLACK:-1800}" \
   KARI_AUTOMATION_BG_WAIT_CEILING_MS="$bg_ceiling" \
     bash "$DISPATCH" "$@" >"$work/out" 2>&1
@@ -1050,6 +1063,37 @@ expect_contains "$w/out" "issue-pipeline · every 1h" \
   "...and still reports the agents"
 expect_contains "$w/out" "last: never" "...including one that has never run"
 expect_no_launch "a paused status-brief reaches no launch"
+
+# 11i. Unit drift (#390): both status modes ask install-timer.sh --check
+#      whether the installed timer units still match automation/systemd/.
+#      --status always says; --status-brief spends a line only on a
+#      problem, the way it treats the lock.
+w="$(new_work)"
+write_agent "$w" issue-pipeline.md issue-pipeline true 1h fable
+run_dispatch "$w" --status
+expect_contains "$w/out" "timer units: in sync" \
+  "status reports in-sync timer units"
+run_dispatch "$w" --status-brief
+expect_not_contains "$w/out" "timer units" \
+  "in-sync units cost status-brief no line"
+STUB_INSTALL_TIMER="$TRIPWIRE_DIR/install-timer-1" run_dispatch "$w" --status
+expect_contains "$w/out" "timer units: DRIFTED" \
+  "status flags drifted timer units"
+expect_contains "$w/out" "automation/install-timer.sh" \
+  "status says how to apply the committed units"
+expect_eq "$(cat "$w/exit-code")" 0 "drift does not fail --status"
+STUB_INSTALL_TIMER="$TRIPWIRE_DIR/install-timer-1" \
+  run_dispatch "$w" --status-brief
+expect_contains "$w/out" "timer units drifted" \
+  "status-brief flags drifted timer units"
+STUB_INSTALL_TIMER="$TRIPWIRE_DIR/install-timer-2" run_dispatch "$w" --status
+expect_contains "$w/out" "timer units: could not check" \
+  "status tells a failed check apart from drift"
+STUB_INSTALL_TIMER=/nonexistent/install-timer.sh run_dispatch "$w" --status
+expect_contains "$w/out" "timer units: could not check" \
+  "status survives a missing installer"
+expect_eq "$(status_line "$w" issue-pipeline last-run)" never \
+  "...and still reports the agents"
 
 # 12. Self-update: a real tick fast-forwards the clone it runs from to
 # origin/main before reading agents, so config merged to main takes effect
