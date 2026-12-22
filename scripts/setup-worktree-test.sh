@@ -13,30 +13,11 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/test-helpers.sh
+source "$HERE/test-helpers.sh"
 SETUP="$HERE/setup-worktree.sh"
 DEV="$HERE/dev.sh"
 DEV_API="$HERE/dev-api.sh"
-FAILURES=0
-
-# Temp dirs are recorded in a file rather than in a shell array because the
-# helpers that create them are called as `x="$(new_repo)"` — a command
-# substitution runs in a subshell, so an array append inside one is lost the
-# moment it returns, and the dirs would outlive the run.
-TMP_REGISTRY="$(mktemp)"
-cleanup() {
-  while read -r d; do
-    [ -n "$d" ] && rm -rf "$d"
-  done < "$TMP_REGISTRY"
-  rm -f "$TMP_REGISTRY"
-}
-trap cleanup EXIT
-
-tmpdir() { # → a fresh temp dir, removed when the harness exits
-  local d
-  d="$(mktemp -d)"
-  echo "$d" >> "$TMP_REGISTRY"
-  echo "$d"
-}
 
 STUB_BIN="$(tmpdir)"
 # Stand-in for a long-running dev server. dev.sh's last act is to launch
@@ -207,25 +188,6 @@ run_setup() { # <repo> [args...] — stdout+stderr in <repo>/out
   echo $? > "$repo/exit-code"
 }
 
-expect_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2> /dev/null; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — no '$2' in $1:"
-    sed 's/^/    /' "$1" 2> /dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_not_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2> /dev/null; then
-    echo "FAIL: $3 — unexpected '$2' in $1"
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $3"
-  fi
-}
-
 # A dev.sh run that gets as far as starting the stack does not end by itself
 # — the API and both vite servers run until they are stopped — so it is
 # always launched in the background. A case about the stack brackets its
@@ -287,28 +249,6 @@ wait_for_lines() { # <file> <line>...
     sleep 0.05
   done
   return 1
-}
-
-expect_before() { # <file> <first> <second> <test-name>
-  local a b
-  a="$(grep -nF -- "$2" "$1" 2> /dev/null | head -1 | cut -d: -f1)"
-  b="$(grep -nF -- "$3" "$1" 2> /dev/null | head -1 | cut -d: -f1)"
-  if [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; then
-    echo "ok: $4"
-  else
-    echo "FAIL: $4 — '$2' does not precede '$3' in $1:"
-    sed 's/^/    /' "$1" 2> /dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_eq() { # <actual> <expected> <test-name>
-  if [ "$1" = "$2" ]; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — expected '$2', got '$1'"
-    FAILURES=$((FAILURES + 1))
-  fi
 }
 
 # 1. Fresh worktree: both setup steps run, in ui/, and the script succeeds.
@@ -489,9 +429,4 @@ expect_contains "$r/out" "usage: scripts/dev.sh" "dev.sh --help prints usage"
 expect_eq "$(cat "$r/exit-code")" 0 "dev.sh --help exits 0"
 expect_eq "$(wc -c < "$r/stub.log")" 0 "dev.sh --help runs no commands"
 
-echo
-if [ "$FAILURES" -gt 0 ]; then
-  echo "$FAILURES test(s) FAILED"
-  exit 1
-fi
-echo "all tests passed"
+finish_tests

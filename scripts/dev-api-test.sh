@@ -13,26 +13,9 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/test-helpers.sh
+source "$HERE/test-helpers.sh"
 SCRIPT="$HERE/dev-api.sh"
-FAILURES=0
-
-# Temp dirs live in a file, not an array: the helpers that create them run in
-# command substitutions (subshells), where an array append would be lost.
-TMP_REGISTRY="$(mktemp)"
-cleanup() {
-  while read -r d; do
-    [ -n "$d" ] && rm -rf "$d"
-  done < "$TMP_REGISTRY"
-  rm -f "$TMP_REGISTRY"
-}
-trap cleanup EXIT
-
-tmpdir() { # → a fresh temp dir, removed when the harness exits
-  local d
-  d="$(mktemp -d)"
-  echo "$d" >> "$TMP_REGISTRY"
-  echo "$d"
-}
 
 STUB_BIN="$(tmpdir)"
 cat > "$STUB_BIN/rustc" <<'EOF'
@@ -96,47 +79,6 @@ fi
 exec $(command -v touch) "\$@"
 EOF
 chmod +x "$STUB_BIN"/*
-
-expect_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2> /dev/null; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — no '$2' in $1:"
-    sed 's/^/    /' "$1" 2> /dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_not_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2> /dev/null; then
-    echo "FAIL: $3 — unexpected '$2' in $1"
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $3"
-  fi
-}
-
-expect_eq() { # <actual> <expected> <test-name>
-  if [ "$1" = "$2" ]; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — expected '$2', got '$1'"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_before() { # <file> <first> <second> <test-name>
-  local a b
-  a="$(grep -nF -- "$2" "$1" 2> /dev/null | head -1 | cut -d: -f1)"
-  b="$(grep -nF -- "$3" "$1" 2> /dev/null | head -1 | cut -d: -f1)"
-  if [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; then
-    echo "ok: $4"
-  else
-    echo "FAIL: $4 — '$2' does not precede '$3' in $1:"
-    sed 's/^/    /' "$1" 2> /dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
 
 # Block until <file> exists / contains <needle>, so a mid-build assertion
 # waits for the state instead of sampling it.
@@ -487,9 +429,4 @@ expect_eq "$(find "$c/bin" -mindepth 1 -maxdepth 1 -type f | wc -l)" 0 \
   "a hit lost to a prune leaves no stray file in bin/"
 rm -f "$c.pruned"
 
-echo
-if [ "$FAILURES" -gt 0 ]; then
-  echo "$FAILURES test(s) FAILED"
-  exit 1
-fi
-echo "all tests passed"
+finish_tests
