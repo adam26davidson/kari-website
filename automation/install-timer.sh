@@ -6,6 +6,16 @@
 #
 #   automation/install-timer.sh            # install/refresh, then enable
 #   automation/install-timer.sh --dry-run  # report only; write nothing
+#   automation/install-timer.sh --check    # exit 0 only if the installed
+#                                          # units match the committed ones
+#
+# --check (#390) is the drift check: the per-tick self-update brings new
+# unit files into the main clone but nothing reinstalls them, so it
+# compares what is installed with what this script WOULD install —
+# through the same rendering, never a re-implementation of it — and
+# exits 0 when they match, 1 when any unit is missing or differs, and 2
+# when it could not tell. It writes nothing and runs no systemctl.
+# `dispatch.sh --status` reports its verdict.
 #
 # ExecStart is rendered to the *main clone's* dispatch.sh even when this
 # script is run from a linked worktree — a timer pointing at a throwaway
@@ -19,13 +29,15 @@
 set -uo pipefail
 
 usage() {
-  echo "usage: automation/install-timer.sh [--dry-run] [--help]"
+  echo "usage: automation/install-timer.sh [--dry-run | --check] [--help]"
 }
 
 dry_run=false
+check=false
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=true ;;
+    --check) check=true ;;
     -h | --help)
       usage
       exit 0
@@ -52,13 +64,19 @@ main_clone="$(git -C "$HERE" worktree list --porcelain 2> /dev/null |
 [ -n "$main_clone" ] || main_clone="$(dirname "$HERE")"
 DISPATCH="$main_clone/automation/dispatch.sh"
 
+# A check that cannot run must not read as drift (exit 1), so its
+# failures exit 2 — see the header.
+fail_rc=1
+[ "$check" = true ] && fail_rc=2
+
 if [ ! -x "$DISPATCH" ]; then
   echo "no executable dispatcher at $DISPATCH — refusing to install a" \
     "timer that cannot run" >&2
-  exit 1
+  exit "$fail_rc"
 fi
 
 status=0
+drifted=0
 
 install_unit() { # <source file> <installed name>
   local src="$1" dest="$UNIT_DIR/$2" rendered verb
@@ -81,6 +99,16 @@ install_unit() { # <source file> <installed name>
   verb="installed"
   [ -e "$dest" ] && verb="updated"
 
+  if [ "$check" = true ]; then
+    drifted=1
+    if [ -e "$dest" ]; then
+      echo "drifted: $dest"
+    else
+      echo "missing: $dest"
+    fi
+    return
+  fi
+
   if [ "$dry_run" = true ]; then
     echo "would write ($verb): $dest"
     return
@@ -93,7 +121,9 @@ install_unit() { # <source file> <installed name>
   echo "$verb: $dest"
 }
 
-if [ "$dry_run" = true ]; then
+if [ "$check" = true ]; then
+  echo "==> check: comparing installed units with automation/systemd/"
+elif [ "$dry_run" = true ]; then
   echo "==> dry run: nothing will be written or enabled"
 elif ! mkdir -p "$UNIT_DIR"; then
   echo "could not create $UNIT_DIR" >&2
@@ -103,6 +133,20 @@ fi
 echo "==> units (dispatcher: $DISPATCH)"
 install_unit "$UNIT_SRC/kari-automation.service.in" kari-automation.service
 install_unit "$UNIT_SRC/kari-automation.timer" kari-automation.timer
+
+if [ "$check" = true ]; then
+  if [ "$status" -ne 0 ]; then
+    echo "Check failed — see the findings above." >&2
+    exit "$fail_rc"
+  fi
+  if [ "$drifted" -ne 0 ]; then
+    echo "Installed units differ from automation/systemd/ — re-run" \
+      "automation/install-timer.sh to apply them."
+    exit 1
+  fi
+  echo "Installed units are in sync with automation/systemd/."
+  exit 0
+fi
 
 [ "$status" -eq 0 ] || {
   echo "Install failed — see the findings above." >&2
