@@ -11,22 +11,15 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/test-helpers.sh
+source "$HERE/../scripts/test-helpers.sh"
 SHORTLIST="$HERE/backlog-shortlist.sh"
-FAILURES=0
-WORKDIRS=()
-
-cleanup() {
-  for d in "${WORKDIRS[@]:-}"; do
-    [ -n "$d" ] && rm -rf "$d"
-  done
-}
-trap cleanup EXIT
 
 # Every test gets its own workdir, its own stub and its own logs, so no
 # assertion can be satisfied by a leftover from the test before it.
 new_work() {
   local work
-  work="$(mktemp -d)"
+  work="$(tmpdir)"
   : >"$work/gh-log"
   # The gh stub: the full argv on one line, then the canned response —
   # one JSON object per line, the shape `gh api --paginate --jq '.[]'`
@@ -56,7 +49,6 @@ EOF
   chmod +x "$work/gh"
   : >"$work/response.ndjson"
   mkdir -p "$work/comments"
-  WORKDIRS+=("$work")
   echo "$work"
 }
 
@@ -85,25 +77,6 @@ comments_for() { # <workdir> <number> <body>...
   local work="$1" number="$2"
   shift 2
   printf '%s\n' "$@" >"$work/comments/$number.ndjson"
-}
-
-expect_eq() { # <actual> <expected> <test-name>
-  if [ "$1" = "$2" ]; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — expected '$2', got '$1'"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2>/dev/null; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — no '$2' in $1:"
-    sed 's/^/    /' "$1" 2>/dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
 }
 
 # A one-line issue object for the canned response. Labels are a
@@ -377,10 +350,4 @@ expect_eq "$(cat "$work/exit-code")" 1 "gh failure: non-zero exit"
 expect_eq "$(wc -c <"$work/out" | tr -d ' ')" 0 \
   "gh failure: no JSON emitted"
 
-echo
-if [ "$FAILURES" -eq 0 ]; then
-  echo "backlog-shortlist-test: all tests passed"
-else
-  echo "backlog-shortlist-test: $FAILURES failure(s)"
-  exit 1
-fi
+finish_tests
