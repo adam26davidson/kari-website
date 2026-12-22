@@ -159,11 +159,24 @@ jobs:
   frontend-e2e:
     name: Frontend (Playwright e2e)
     runs-on: ubuntu-latest
-    # Observed: median ~2.5 min, p90 ~8.5, and a long tail entirely from
-    # runner-side network stalls in the stack setup (apt/docker/cargo fetches
-    # crawling). 20 min clears every non-pathological run; the rare run that
-    # trips it was already stalled and is better retriggered than waited on.
-    timeout-minutes: 20
+    # The two e2e caps, measured together (#388) — retune them as a pair.
+    # 220 successful runs, 2026-10-13..12-22, all after the Playwright
+    # cache landed (#386):
+    #   whole job   p50 2.5 min, p90 3.3, max 4.8
+    #   stack setup p50 1.2, p90 1.9, max 3.2
+    #   e2e tests   p50 1.1, p90 1.3, max 1.5
+    # Cold caches cost little now: a full cargo rebuild put setup at 3.2
+    # here and 3.5 in visual-review.yml (54 cold runs there), and a
+    # Playwright miss (browser + apt deps) took ~20 s. The old tail (p90
+    # ~8.5, max ~32) was network stalls in setup, which the step cap cuts.
+    #
+    # Setup cap 8: over twice the worst setup seen, cold or warm.
+    # Job cap 15 = setup cap 8 + ~6 for the tests (room for one admin
+    # journey to hit its 4-minute timeout and pass on CI's retry) + ~1
+    # for checkout, the API log and the report upload. Keep the job cap
+    # above setup cap + test time, or a slow setup starves the tests.
+    # visual-review.yml repeats the setup cap: change both together.
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -181,10 +194,9 @@ jobs:
         # here in minutes instead of eating the job's whole budget and
         # leaving "did the tests hang?" ambiguous. Composite actions cannot
         # set timeout-minutes on their inner steps (GitHub limitation), so
-        # this caller step is the only lever. Setup is ~1-4 min with the
-        # caches warm; 12 leaves the cold-cache path (cargo build from
-        # scratch, a browser download) plenty of room.
-        timeout-minutes: 12
+        # this caller step is the only lever. The value and its tie to
+        # the job cap are explained on the job's timeout-minutes above.
+        timeout-minutes: 8
         uses: ./.github/actions/e2e-stack
 
       - name: Run e2e tests
