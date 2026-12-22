@@ -50,6 +50,12 @@ jobs:
       # every worktree runs first only showed up in use. All of them are
       # stubbed, hermetic and take seconds, so they run on every PR rather
       # than behind a path filter.
+      #
+      # Every harness below sources scripts/test-helpers.sh and trusts its
+      # assertions, so the helper's own tests run first.
+      - name: Shared test helper tests
+        run: bash scripts/test-helpers-test.sh
+
       - name: Dispatcher tests
         run: bash automation/dispatch-test.sh
 

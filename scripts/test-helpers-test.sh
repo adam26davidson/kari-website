@@ -27,6 +27,7 @@ run_child() { # <work>
     printf 'W=%q\n' "$work"
     printf 'source %q\n' "$HELPERS"
     cat
+    # shellcheck disable=SC2016  # expands in the child, not here
     echo 'echo "$FAILURES" > "$W/failures"'
   } > "$work/child.sh"
   bash "$work/child.sh" > "$work/out" 2>&1

@@ -76,9 +76,22 @@ definition of clean.
 
 ## The shell test harnesses
 
-CI's `shell-lint` job also runs the shell test harnesses
-`automation/dispatch-test.sh`, `scripts/setup-worktree-test.sh`,
+CI's `shell-lint` job also runs the shell test harnesses, each as
+`bash <path>`: `scripts/test-helpers-test.sh`,
+`automation/dispatch-test.sh`, `automation/telegram-test.sh`,
+`automation/backlog-shortlist-test.sh`,
+`automation/install-timer-test.sh`, `scripts/setup-worktree-test.sh`,
 `scripts/dev-api-test.sh` and `scripts/lint-workflows-test.sh`.
+
+They share one sourced helper, `scripts/test-helpers.sh`: the failure
+counter, the `expect_*` assertions, `tmpdir` (temp dirs removed when the
+harness exits) and the closing `finish_tests` summary. A new harness
+sources it right after computing `HERE` — with a
+`# shellcheck source=scripts/test-helpers.sh` directive, or the lint
+cannot follow it — and ends with `finish_tests`, rather than copying
+the helpers; the copies drifted apart while there were seven (#391).
+Change the helper test-first in `scripts/test-helpers-test.sh`, which
+CI runs before the harnesses that rely on it.
 
 Changing the lint script? Re-run its tests:
 `bash scripts/lint-workflows-test.sh` (needs jq plus either python3 +
