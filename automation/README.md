@@ -260,6 +260,10 @@ with 30 days of relitigated history.
   creeping past `every`; a stuck agent as a next-due far in the past
   flagged `overdue`, or a lock held long after its last run; a tick
   that cost several times the mean is worth opening the log for.
+  Above the agents, a `timer units:` line says whether the installed
+  systemd units still match `systemd/` (see Installation); the
+  `--status-brief` that Telegram's `/status` sends carries that line
+  only when they have drifted or could not be checked.
 - `dispatch.sh --dry-run` — launches nothing; one tab-separated
   `<decision> <name> <detail>` line per agent, where the decision is
   `run`, `not-due`, `disabled`, `invalid` or (fleet-wide) `paused`. This
@@ -289,14 +293,25 @@ longer inlines them — and one script installs them:
 ```
 automation/install-timer.sh            # install/refresh, then enable
 automation/install-timer.sh --dry-run  # report only; write nothing
+automation/install-timer.sh --check    # drift check; exit 0 = in sync
 ```
 
 It renders the units into `~/.config/systemd/user/`, runs
 `systemctl --user daemon-reload`, and enables/starts the timer. Re-run it
 after any change to the unit files; it reports each unit as `installed`,
-`updated` or `unchanged`, and every step is idempotent. Read the two
-files for the exact content — the parts that are load-bearing rather than
-cosmetic:
+`updated` or `unchanged`, and every step is idempotent.
+
+Nothing re-runs it for you: the per-tick self-update pulls new unit
+files into the main clone but leaves the installed copies alone. So
+`--check` compares the installed units with what an install would write
+(same rendering, so `{{DISPATCH}}` is filled in first) and exits 0 when
+every unit matches, 1 when one is `missing` or `drifted`, and 2 when it
+could not tell; it writes nothing and runs no `systemctl`. Both
+`dispatch.sh` status modes report its verdict (see Dispatcher modes), so
+a merged unit change that was never applied shows up there.
+
+Read the two files for the exact content — the parts that are
+load-bearing rather than cosmetic:
 
 - `Type=oneshot` with `KillMode=process`. REQUIRED: the dispatcher
   backgrounds the agent sessions and exits, and the default control-group

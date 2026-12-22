@@ -66,6 +66,10 @@
 #                               for the alerts below. Unconfigured (no
 #                               bot token) it is a no-op, so nothing here
 #                               depends on a phone being set up
+#   KARI_AUTOMATION_INSTALL_TIMER_BIN default
+#                               <repo>/automation/install-timer.sh; its
+#                               --check is the unit-drift line of both
+#                               status modes — see timer_units_report
 #   KARI_TELEGRAM_ALERT_INTERVAL default 4h (Nm/Nh/Nd); at most one
 #                               alert per condition per interval — see
 #                               send_alert
@@ -114,6 +118,8 @@ RETRY_COST_LIMIT="${KARI_AUTOMATION_RETRY_COST_LIMIT:-2}"
 TELEGRAM_BIN="${KARI_AUTOMATION_TELEGRAM_BIN:-}"
 TELEGRAM_BIN="${TELEGRAM_BIN:-$REPO_ROOT/automation/telegram.sh}"
 ALERT_INTERVAL="${KARI_TELEGRAM_ALERT_INTERVAL:-4h}"
+INSTALL_TIMER_BIN="${KARI_AUTOMATION_INSTALL_TIMER_BIN:-}"
+INSTALL_TIMER_BIN="${INSTALL_TIMER_BIN:-$REPO_ROOT/automation/install-timer.sh}"
 # Extra seconds on top of the background-wait ceiling before a held lock
 # reads as a hang. The ceiling only bounds how long claude waits for
 # background subagents AFTER the main turn ends; a long main turn sits on
@@ -322,6 +328,34 @@ status_brief_report() { # <name> <enabled> <every> <last> <due_at> <now>
     echo "  🔒 running now"
   fi
   echo "  💰 $(usage_summary "$name")"
+}
+
+# Do the installed systemd units still match automation/systemd/ (#390)?
+# Self-update fast-forwards the committed units every tick but nothing
+# reinstalls them, so a merged unit change sits unapplied until someone
+# notices — this line is where they notice. The verdict is the
+# installer's own --check (0 in sync, 1 drifted, anything else could not
+# tell), so the comparison renders the units exactly as an install would.
+# --status always reports; --status-brief only when something is wrong,
+# the way it treats the lock. Never fails the report.
+timer_units_report() { # <mode>
+  local rc=0
+  "$INSTALL_TIMER_BIN" --check >/dev/null 2>&1 || rc=$?
+  case "$1:$rc" in
+    status:0) echo "timer units: in sync with automation/systemd/" ;;
+    status:1)
+      echo "timer units: DRIFTED from automation/systemd/ — re-run" \
+        "automation/install-timer.sh"
+      ;;
+    status:*)
+      echo "timer units: could not check — run" \
+        "automation/install-timer.sh --check"
+      ;;
+    status-brief:0) return ;;
+    status-brief:1) echo "⚠️ timer units drifted — re-run install-timer.sh" ;;
+    status-brief:*) echo "⚠️ timer units: could not check" ;;
+  esac
+  echo
 }
 
 # First "key: value" between the first two --- lines of an agent file.
@@ -833,6 +867,10 @@ if [ -e "$PAUSE_FILE" ]; then
       ;;
   esac
 fi
+
+case "$MODE" in
+  status | status-brief) timer_units_report "$MODE" ;;
+esac
 
 # Initialised unconditionally so the diagnostics below read a real value
 # rather than tripping set -u.
