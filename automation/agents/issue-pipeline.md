@@ -305,13 +305,20 @@ For each owned PR, in order:
    "Dispatching subagents") with `automation/templates/fix-brief.md`,
    FEEDBACK = the failing check names + the relevant log excerpts + your
    read of the cause. If checks are still running, leave the PR for the
-   next tick.
+   next tick. Exception: a failed `Screenshot + Claude review` check
+   whose sticky comment says the visual review did not complete is
+   handled under step 2, not by a fix agent.
 2. **Visual review:** find the sticky comment containing "Visual review"
    posted by the visual-review workflow
    (`gh pr view <n> --comments`). If it lists findings and there is no
    later commit or reasoned dismissal reply addressing them, dispatch a
    fix agent with FEEDBACK = the findings verbatim. PRs not touching
-   `ui/**` never get this comment — do not wait for one.
+   `ui/**` never get this comment — do not wait for one. A comment
+   headed `## Visual review did not complete` means the review crashed
+   twice (#375): it lists no findings and is NOT a clean result, so
+   visual is unsettled and its red check is the job, not the PR — no
+   fix agent; re-run CI with an empty commit (AGENTS.md, "CI
+   retriggers") and judge the next run's comment.
 3. **Code-review gate:** if checks are green, visual is settled, no
    stranded work is outstanding, and the PR lacks the `agent:reviewed`
    label
