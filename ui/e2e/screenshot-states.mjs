@@ -135,15 +135,15 @@ export const CAPTURE_STATES = [
       await page.locator(".tiptap-container .ProseMirror a").first().click();
       await page.locator(LINK_BUBBLE).waitFor();
       // floating-ui places the bubble asynchronously: wait until it hangs
-      // below its link, not merely until it is visible.
+      // below its link, not merely until it is visible. The first line box,
+      // not the bounding box: a wrapped link's box spans both lines, and
+      // the bubble sits under the line the cursor is on.
       await page.waitForFunction((selector) => {
         const link = document.querySelector(".tiptap-container .ProseMirror a");
         const bubble = document.querySelector(selector);
-        if (!link || !bubble) return false;
-        return (
-          bubble.getBoundingClientRect().top >=
-          link.getBoundingClientRect().bottom
-        );
+        const line = link?.getClientRects()[0];
+        if (!line || !bubble) return false;
+        return bubble.getBoundingClientRect().top >= line.bottom;
       }, LINK_BUBBLE);
     },
     overflowScope: LINK_BUBBLE,
