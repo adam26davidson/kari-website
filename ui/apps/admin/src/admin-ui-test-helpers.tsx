@@ -275,9 +275,9 @@ export async function expectNoEmptyClaimWhileLoading(
   renderAdminPage(ui, path);
 
   // The list page is up (its Add button is there) but its data is not.
-  expect(screen.getByRole("button", { name: /^Add / })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Add / })).toBeTruthy();
   expect(screen.queryByText(emptyCopy)).toBeNull();
 
   await act(async () => resolveLoad([]));
-  expect(screen.getByText(emptyCopy)).toBeInTheDocument();
+  expect(screen.getByText(emptyCopy)).toBeTruthy();
 }

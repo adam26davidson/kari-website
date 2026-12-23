@@ -679,7 +679,8 @@ describe("AdminPhotographyPage before the list has loaded", () => {
     expectNoEmptyClaimWhileLoading(
       <AdminPhotographyPage />,
       "/photography/:id?",
-      (load) => vi.mocked(PhotographyService.getListFromApi).mockReturnValue(load),
+      (load) =>
+        vi.mocked(PhotographyService.getListFromApi).mockReturnValue(load),
       "No photography posts yet. Add your first one.",
     ));
 });
