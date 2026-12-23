@@ -18,7 +18,10 @@
 //
 // Usage:
 //   node e2e/screenshots.mjs [--base-url http://localhost:5174] [--routes /,/haiku]
-//   SCREENSHOT_BASE_URL also sets the base URL (flag wins).
+//   node e2e/screenshots.mjs [--routes ...] --list
+//   SCREENSHOT_BASE_URL also sets the base URL (flag wins). --list prints
+//   the capture plan (routes, viewports, named states) as JSON and exits
+//   without starting a browser or touching e2e/screenshots/.
 //
 // The default base URL is the ADMIN dev server (5174), which proxies
 // everything outside /admin to the public one — so one origin serves both
@@ -52,10 +55,24 @@
 // (<name>.<viewport>.1.png, .2.png, …) with a small overlap so nothing is
 // lost on a cut line; pages that fit in one tile keep the plain
 // <name>.<viewport>.png filename.
+//
+// Named states (e2e/screenshot-states.mjs, #424): a few routes are also
+// captured in a transient state a plain load never shows — a dialog
+// opened, a load failure stubbed, a request held in flight. Each is a
+// fresh navigation after the route's own capture, photographed at the
+// device size only (one <name>.<state>.<viewport>.png, never grown or
+// tiled) and run through the same overflow check, scoped to the overlay
+// it opens when the entry names one. named-states.md, written beside the
+// PNGs, tells CI's reviewer what each state shows on purpose.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import {
+  CAPTURE_STATES,
+  stateStem,
+  validateStates,
+} from "./screenshot-states.mjs";
 
 const E2E_DIR = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.join(E2E_DIR, "screenshots");
@@ -162,6 +179,25 @@ function toEntry(route) {
 const explicitRoutes = argValue("--routes")?.split(",").map(toEntry);
 const routes = explicitRoutes ?? DEFAULT_ROUTES;
 
+// Unconditionally, so a malformed state fails before a browser starts.
+validateStates(
+  CAPTURE_STATES,
+  DEFAULT_ROUTES.map((entry) => entry.name),
+  VIEWPORTS.map((viewport) => viewport.name),
+);
+
+/**
+ * The named states captured for a route: those of its default entry, and
+ * none for an ad-hoc `--routes` path outside the defaults.
+ *
+ * @param {RouteEntry} entry
+ * @returns {import("./screenshot-states.mjs").CaptureState[]}
+ */
+function statesFor(entry) {
+  if (!DEFAULT_ROUTES.includes(entry)) return [];
+  return CAPTURE_STATES.filter((state) => state.page === entry.name);
+}
+
 /**
  * Waits until every <img> on the page has finished loading, having first
  * promoted `loading="lazy"` images to eager.
@@ -251,43 +287,95 @@ const OVERFLOW_TOLERANCE = 2;
  * layout a visitor actually sees at the device size, not the grown
  * capture viewport.
  *
+ * The document check compares the page's scroll width with the viewport,
+ * so it cannot see a `position: fixed` element: a dialog or popover never
+ * widens the document, however far its content spills. Given a
+ * `scopeSelector`, the element it matches is checked as well — it must
+ * exist, lie within the viewport, and contain every non-empty descendant
+ * horizontally (compared against its own box, so content clipped by
+ * design, such as an ellipsis, does not count).
+ *
  * @param {import("@playwright/test").Page} page
+ * @param {string} [scopeSelector]
  * @returns {Promise<string | null>} a human-readable description of the
- *   overflow (widest element included), or null when the page fits
+ *   overflow (the offending element included), or null when it all fits
  */
-async function checkHorizontalOverflow(page) {
-  return page.evaluate((tolerance) => {
-    const viewportWidth = window.innerWidth;
-    const scrollWidth = document.documentElement.scrollWidth;
-    if (scrollWidth <= viewportWidth + tolerance) return null;
-    // Name the culprit: the element whose rect reaches furthest past the
-    // right edge of the viewport.
-    /** @type {Element | null} */
-    let widest = null;
-    let widestRight = viewportWidth;
-    for (const el of document.querySelectorAll("*")) {
-      const { right } = el.getBoundingClientRect();
-      if (right > widestRight) {
-        widestRight = right;
-        widest = el;
-      }
-    }
-    /** @param {Element | null} el */
-    const describe = (el) => {
-      if (!el) return "no single element found past the viewport edge";
-      const id = el.id ? `#${el.id}` : "";
-      const classes =
-        typeof el.className === "string" && el.className.trim() !== ""
-          ? `.${el.className.trim().split(/\s+/).join(".")}`
-          : "";
-      return `<${el.tagName.toLowerCase()}${id}${classes}>`;
-    };
-    return (
-      `page is ${scrollWidth}px wide in a ${viewportWidth}px viewport; ` +
-      `widest element ${describe(widest)} extends to ` +
-      `${Math.round(widestRight)}px`
-    );
-  }, OVERFLOW_TOLERANCE);
+async function checkHorizontalOverflow(page, scopeSelector) {
+  return page.evaluate(
+    ({ tolerance, scope }) => {
+      const viewportWidth = window.innerWidth;
+      /** @param {Element | null} el */
+      const describe = (el) => {
+        if (!el) return "no single element found past the viewport edge";
+        const id = el.id ? `#${el.id}` : "";
+        const classes =
+          typeof el.className === "string" && el.className.trim() !== ""
+            ? `.${el.className.trim().split(/\s+/).join(".")}`
+            : "";
+        return `<${el.tagName.toLowerCase()}${id}${classes}>`;
+      };
+
+      /** @returns {string | null} */
+      const documentOverflow = () => {
+        const scrollWidth = document.documentElement.scrollWidth;
+        if (scrollWidth <= viewportWidth + tolerance) return null;
+        // Name the culprit: the element whose rect reaches furthest past
+        // the right edge of the viewport.
+        /** @type {Element | null} */
+        let widest = null;
+        let widestRight = viewportWidth;
+        for (const el of document.querySelectorAll("*")) {
+          const { right } = el.getBoundingClientRect();
+          if (right > widestRight) {
+            widestRight = right;
+            widest = el;
+          }
+        }
+        return (
+          `page is ${scrollWidth}px wide in a ${viewportWidth}px viewport; ` +
+          `widest element ${describe(widest)} extends to ` +
+          `${Math.round(widestRight)}px`
+        );
+      };
+
+      /** @param {string} selector @returns {string | null} */
+      const scopeOverflow = (selector) => {
+        const el = document.querySelector(selector);
+        if (!el) return `overflow scope ${selector} matched nothing`;
+        const box = el.getBoundingClientRect();
+        if (box.left < -tolerance || box.right > viewportWidth + tolerance) {
+          return (
+            `${selector} spans ${Math.round(box.left)}px to ` +
+            `${Math.round(box.right)}px in a ${viewportWidth}px viewport`
+          );
+        }
+        /** @type {Element | null} */
+        let worst = null;
+        let worstBy = tolerance;
+        for (const child of el.querySelectorAll("*")) {
+          const rect = child.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+          const by = Math.max(box.left - rect.left, rect.right - box.right);
+          if (by > worstBy) {
+            worstBy = by;
+            worst = child;
+          }
+        }
+        if (!worst) return null;
+        return (
+          `${describe(worst)} extends ${Math.round(worstBy)}px outside ` +
+          `${selector}`
+        );
+      };
+
+      const problems = [
+        documentOverflow(),
+        scope ? scopeOverflow(scope) : null,
+      ].filter((problem) => problem !== null);
+      return problems.length > 0 ? problems.join("; ") : null;
+    },
+    { tolerance: OVERFLOW_TOLERANCE, scope: scopeSelector },
+  );
 }
 
 /**
@@ -383,81 +471,164 @@ async function captureTiles(page, viewport, height, stem) {
 }
 
 /**
- * Captures every route at every viewport on the given page, resizing the
- * viewport between routes (one page per context keeps the session — and for
- * admin, the login — intact across viewports).
+ * Captures one route — as it loads, or in one of its named states — at one
+ * viewport: navigate, settle, assert no horizontal overflow at the device
+ * size, then write the PNG(s). Failures and overflows are appended to the
+ * lists given rather than thrown, so one bad route never stops the run.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {Viewport} viewport
+ * @param {RouteEntry} entry
+ * @param {import("./screenshot-states.mjs").CaptureState | undefined} state
+ * @param {CaptureLog} log
+ */
+async function captureTarget(page, viewport, entry, state, log) {
+  const name = state ? stateStem(entry.name, state.state) : entry.name;
+  const label =
+    `${entry.route}${state ? ` [${state.state}]` : ""} ` +
+    `at ${viewport.width}px (${viewport.name})`;
+  const stem = path.join(OUTPUT_DIR, `${name}.${viewport.name}`);
+  try {
+    // Start at the real device size so the page lays out exactly as a
+    // visitor first sees it, then (default captures only) grow the
+    // viewport for the capture.
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await state?.before?.(page);
+    await page.goto(`${baseUrl}${entry.route}`, {
+      waitUntil: state?.waitUntil ?? "networkidle",
+      timeout: 60_000,
+    });
+    await waitForImages(page);
+    await waitForAnimations(page);
+    if (state?.after) {
+      await state.after(page);
+      await waitForAnimations(page);
+    }
+    // Assert no horizontal overflow while still at the device size —
+    // growing the viewport below changes the layout under test.
+    const overflow = await checkHorizontalOverflow(page, state?.overflowScope);
+    if (overflow) {
+      log.overflows.push(`${label}: ${overflow}`);
+      console.error(`  OVERFLOW ${label}: ${overflow}`);
+    }
+    if (viewport.assertOnly) {
+      if (!overflow) console.log(`checked ${label} — no overflow`);
+      return;
+    }
+    if (state) {
+      // One viewport-height at the device size: growing the viewport would
+      // re-centre a fixed overlay in a window thousands of px tall, and the
+      // default capture already covers the full page.
+      const file = `${stem}.png`;
+      await page.screenshot({ path: file });
+      log.states.set(name, state.intent);
+      console.log(`captured ${path.relative(process.cwd(), file)}`);
+      return;
+    }
+    const { height, hidden } = await expandViewportToContent(page, viewport);
+    // Growing the viewport can reveal images that only start loading
+    // once visible, and can retrigger transitions — settle both again.
+    await waitForImages(page);
+    await waitForAnimations(page);
+    const files = await captureTiles(page, viewport, height, stem);
+    for (const file of files) {
+      console.log(`captured ${path.relative(process.cwd(), file)}`);
+    }
+    if (hidden > 0) {
+      console.warn(
+        `  warning: ${entry.route} (${viewport.name}) is taller than ` +
+          `the ${MAX_CAPTURE_HEIGHT}px capture cap — the last ` +
+          `~${hidden}px of content are not in the screenshots`,
+      );
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log.failures.push(`${label}: ${message}`);
+  } finally {
+    // One page serves every route in a context: a stub left behind would
+    // turn the next route's capture into a stubbed one that still passes.
+    if (state) await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+}
+
+/**
+ * @typedef {object} CaptureLog
+ * @property {string[]} failures routes that could not be captured
+ * @property {string[]} overflows horizontal-overflow findings
+ * @property {Map<string, string>} states captured named states' stems and
+ *   intents, for named-states.md
+ */
+
+/**
+ * Captures every route — then each of its named states — at every
+ * viewport on the given page, resizing the viewport between routes (one
+ * page per context keeps the session — and for admin, the login — intact
+ * across viewports).
  *
  * @param {import("@playwright/test").Page} page
  * @param {RouteEntry[]} entries
- * @param {string[]} failures
- * @param {string[]} overflows horizontal-overflow findings, appended to
+ * @param {CaptureLog} log
  */
-async function captureRoutes(page, entries, failures, overflows) {
+async function captureRoutes(page, entries, log) {
   for (const viewport of VIEWPORTS) {
     for (const entry of entries) {
-      const stem = path.join(OUTPUT_DIR, `${entry.name}.${viewport.name}`);
-      try {
-        // Start at the real device size so the page lays out exactly as a
-        // visitor first sees it, then grow the viewport for the capture.
-        await page.setViewportSize({
-          width: viewport.width,
-          height: viewport.height,
-        });
-        await page.goto(`${baseUrl}${entry.route}`, {
-          waitUntil: "networkidle",
-          timeout: 60_000,
-        });
-        await waitForImages(page);
-        await waitForAnimations(page);
-        // Assert no horizontal overflow while still at the device size —
-        // growing the viewport below changes the layout under test.
-        const overflow = await checkHorizontalOverflow(page);
-        if (overflow) {
-          overflows.push(
-            `${entry.route} at ${viewport.width}px (${viewport.name}): ` +
-              overflow,
-          );
-          console.error(
-            `  OVERFLOW ${entry.route} at ${viewport.width}px ` +
-              `(${viewport.name}): ${overflow}`,
-          );
-        }
-        if (viewport.assertOnly) {
-          if (!overflow) {
-            console.log(
-              `checked ${entry.route} at ${viewport.width}px — no overflow`,
-            );
-          }
-          continue;
-        }
-        const { height, hidden } = await expandViewportToContent(
-          page,
-          viewport,
-        );
-        // Growing the viewport can reveal images that only start loading
-        // once visible, and can retrigger transitions — settle both again.
-        await waitForImages(page);
-        await waitForAnimations(page);
-        const files = await captureTiles(page, viewport, height, stem);
-        for (const file of files) {
-          console.log(`captured ${path.relative(process.cwd(), file)}`);
-        }
-        if (hidden > 0) {
-          console.warn(
-            `  warning: ${entry.route} (${viewport.name}) is taller than ` +
-              `the ${MAX_CAPTURE_HEIGHT}px capture cap — the last ` +
-              `~${hidden}px of content are not in the screenshots`,
-          );
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        failures.push(`${entry.route} (${viewport.name}): ${message}`);
+      await captureTarget(page, viewport, entry, undefined, log);
+      for (const state of statesFor(entry)) {
+        await captureTarget(page, viewport, entry, state, log);
       }
     }
   }
 }
 
+/**
+ * Writes named-states.md beside the PNGs: one line per captured state, so
+ * CI's reviewer knows what each one shows on purpose (and that a failure
+ * in it is intended). Nothing is written when no state was captured.
+ *
+ * @param {Map<string, string>} states stem -> intent
+ */
+function writeStateManifest(states) {
+  if (states.size === 0) return;
+  const lines = [
+    "# Named states",
+    "",
+    "Files named `<page>.<state>.<viewport>.png` show a page in a state",
+    "opened on purpose before capture, one viewport-height at the device",
+    "size. What each state deliberately shows:",
+    "",
+    ...[...states].map(([stem, intent]) => `- \`${stem}\` — ${intent}`),
+    "",
+  ];
+  fs.writeFileSync(path.join(OUTPUT_DIR, "named-states.md"), lines.join("\n"));
+}
+
+/** Prints the capture plan as JSON (`--list`). */
+function printPlan() {
+  const plan = {
+    viewports: VIEWPORTS.map((viewport) => viewport.name),
+    targets: routes.map((entry) => ({
+      route: entry.route,
+      name: entry.name,
+      states: statesFor(entry).map((state) => ({
+        state: state.state,
+        intent: state.intent,
+        stem: stateStem(entry.name, state.state),
+      })),
+    })),
+  };
+  console.log(JSON.stringify(plan, null, 2));
+}
+
 async function main() {
+  // Before the wipe below, so listing the plan never deletes captures.
+  if (process.argv.includes("--list")) {
+    printPlan();
+    return;
+  }
+
   const publicEntries = routes.filter(
     (entry) => !entry.route.startsWith("/admin"),
   );
@@ -469,15 +640,14 @@ async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
   const browser = await chromium.launch();
-  /** @type {string[]} */
-  const failures = [];
-  /** @type {string[]} */
-  const overflows = [];
+  /** @type {CaptureLog} */
+  const log = { failures: [], overflows: [], states: new Map() };
+  const { failures, overflows } = log;
   try {
     if (publicEntries.length > 0) {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       const page = await context.newPage();
-      await captureRoutes(page, publicEntries, failures, overflows);
+      await captureRoutes(page, publicEntries, log);
       await context.close();
     }
     if (adminEntries.length > 0) {
@@ -486,12 +656,13 @@ async function main() {
       // step: the bundle these run against signs itself in (#266).
       const context = await browser.newContext({ reducedMotion: "reduce" });
       const page = await context.newPage();
-      await captureRoutes(page, adminEntries, failures, overflows);
+      await captureRoutes(page, adminEntries, log);
       await context.close();
     }
   } finally {
     await browser.close();
   }
+  writeStateManifest(log.states);
 
   if (failures.length > 0) {
     console.error(`\nFailed to capture ${failures.length} screenshot(s):`);
@@ -500,7 +671,8 @@ async function main() {
   if (overflows.length > 0) {
     console.error(
       `\nHorizontal overflow on ${overflows.length} route/width ` +
-        "combination(s) — the page is wider than the viewport:",
+        "combination(s) — the page is wider than the viewport, or a " +
+        "named state's overlay spills out of its bounds:",
     );
     for (const overflow of overflows) console.error(`  - ${overflow}`);
   }
