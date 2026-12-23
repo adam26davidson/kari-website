@@ -216,6 +216,7 @@ export function AdminHaigaPage() {
   ) : (
     <ItemList
       items={haigaList}
+      loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.
       title="Haiga"
       noun="haiga"

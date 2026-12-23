@@ -13,6 +13,13 @@ const SEARCH_PARAM = "q";
 
 export interface ItemListProps<T extends { id: string }> {
   items: Array<T>;
+  /**
+   * False until the page's first load has settled. Until then `items` is
+   * empty only because nothing has arrived, so the list must not say the
+   * section is empty — that copy is legible through the loading overlay's
+   * dim (#1278). Required, so no list page can forget to pass it.
+   */
+  loaded: boolean;
   renderItem: (item: T) => React.ReactNode;
   /** The section's name ("Haiku"), matching its sidebar link, so the page
       says where she is rather than opening with a bare search field. */
@@ -62,6 +69,7 @@ export interface ItemListProps<T extends { id: string }> {
  */
 export function ItemList<T extends { id: string }>({
   items,
+  loaded,
   renderItem,
   title,
   onNewItem,
@@ -141,8 +149,10 @@ export function ItemList<T extends { id: string }>({
               it (#473, design brief §7). An unmatched query keeps its own
               notice, but only once there IS something to have missed:
               blaming the search on an empty section would send her looking
-              for a spelling mistake. */}
-          {items.length === 0 && (
+              for a spelling mistake. And neither is true before the first
+              load has settled: the overlay is the loading indication, and
+              this area stays blank under it (#1278). */}
+          {loaded && items.length === 0 && (
             <p className="text-muted-foreground py-6 font-sans text-sm">
               No {noun} yet. Add your first one.
             </p>

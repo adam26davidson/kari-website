@@ -17,6 +17,7 @@ const items = [
 function renderList(overrides?: {
   items?: Array<{ id: string; name: string }>;
   entries?: Array<string>;
+  loaded?: boolean;
 }) {
   const onNewItem = vi.fn();
   const onEdit = vi.fn();
@@ -29,6 +30,7 @@ function renderList(overrides?: {
         element: (
           <ItemList
             items={overrides?.items ?? items}
+            loaded={overrides?.loaded ?? true}
             title="Things"
             noun="things"
             addLabel="Add a thing"
@@ -282,6 +284,19 @@ describe("ItemList", () => {
       ).toBeInTheDocument();
       // The invitation is not a dead end: the action it names is right
       // there (design brief §7, §8).
+      expect(
+        screen.getByRole("button", { name: "Add a thing" }),
+      ).toBeInTheDocument();
+    });
+
+    // Before the first load settles the list is empty only because nothing
+    // has arrived yet: saying the section is empty would be untrue, and it
+    // is legible through the loading overlay's dim (#1278).
+    it("makes no claim about the section while it is still loading", () => {
+      renderList({ items: [], loaded: false });
+
+      expect(screen.queryByText(/yet\./)).toBeNull();
+      // Only the claim is withheld; the page around it is unchanged.
       expect(
         screen.getByRole("button", { name: "Add a thing" }),
       ).toBeInTheDocument();

@@ -1,6 +1,6 @@
 import { expect, Mock, onTestFinished, vi } from "vitest";
 import { Profiler, useContext } from "react";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import {
   createMemoryRouter,
   DataRouter,
@@ -252,4 +252,32 @@ export async function answerNo(adminUi: AdminUiMock) {
   await act(async () => {
     call[2]?.();
   });
+}
+
+/**
+ * Holds a list page's first load open and checks that the page makes no
+ * claim about the section being empty until that load settles — and that
+ * the empty state does arrive once an empty list has (#1278). `holdLoad`
+ * installs the given pending promise as the page's list fetch.
+ */
+export async function expectNoEmptyClaimWhileLoading(
+  ui: React.ReactElement,
+  path: string,
+  holdLoad: (load: Promise<never[]>) => void,
+  emptyCopy: string,
+) {
+  let resolveLoad!: (list: never[]) => void;
+  holdLoad(
+    new Promise((resolve) => {
+      resolveLoad = resolve;
+    }),
+  );
+  renderAdminPage(ui, path);
+
+  // The list page is up (its Add button is there) but its data is not.
+  expect(screen.getByRole("button", { name: /^Add / })).toBeInTheDocument();
+  expect(screen.queryByText(emptyCopy)).toBeNull();
+
+  await act(async () => resolveLoad([]));
+  expect(screen.getByText(emptyCopy)).toBeInTheDocument();
 }

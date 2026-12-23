@@ -276,6 +276,7 @@ export function AdminPhotographyPage() {
   ) : (
     <ItemList
       items={postList}
+      loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.
       title="Photography"
       noun="photography posts"
