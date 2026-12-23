@@ -13,25 +13,9 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/test-helpers.sh
+source "$HERE/test-helpers.sh"
 LINT="$HERE/lint-workflows.sh"
-FAILURES=0
-WORKDIRS=()
-
-# Invoked by the EXIT trap below, which shellcheck does not model, so it
-# reads the function as dead code — under a different name per release:
-# 0.11 (the pinned image, and since #340 what CI runs too) reports the
-# function as never invoked (SC2329), while 0.9/0.10 — what GitHub runners
-# ship — report its body as unreachable (SC2317), because this script's
-# last statement is an unconditional `exit`. Only SC2329 is load-bearing
-# now; SC2317 stays for anyone linting with an older shellcheck off PATH
-# instead of `./scripts/lint-workflows.sh --images`.
-# shellcheck disable=SC2329,SC2317
-cleanup() {
-  for d in "${WORKDIRS[@]:-}"; do
-    [ -n "$d" ] && rm -rf "$d"
-  done
-}
-trap cleanup EXIT
 
 # The lint script chooses each tool with `command -v`, so anything the
 # ambient PATH happens to carry would quietly replace a stub — and the tools
@@ -48,8 +32,7 @@ trap cleanup EXIT
 # command_not_found_handle guard below, which fails the case and names this
 # list (#357, #385).
 CORE_BIN_CMDS=(bash dirname find grep jq sort)
-CORE_BIN="$(mktemp -d)"
-WORKDIRS+=("$CORE_BIN")
+CORE_BIN="$(tmpdir)"
 for cmd in "${CORE_BIN_CMDS[@]}"; do
   cmd_path="$(command -v "$cmd")" || {
     echo "this harness needs $cmd on PATH" >&2
@@ -66,8 +49,7 @@ done
 # missing command, so the handler records each one for run_lint to fail on.
 # A tool the lint probes with `command -v` (actionlint, shellcheck, yq,
 # docker) is never executed when absent, so it never reaches the handler.
-MISSING_GUARD="$(mktemp)"
-WORKDIRS+=("$MISSING_GUARD")
+MISSING_GUARD="$(tmpdir)/guard"
 cat > "$MISSING_GUARD" <<'EOF'
 command_not_found_handle() {
   echo "$1" >> "$MISSING_LOG"
@@ -88,8 +70,7 @@ EOF
 # that a backend which only works under the ambient PATH is rejected here
 # rather than dying inside every stub. The backend is baked in by absolute
 # path, with shims resolved to the tool behind them.
-HELPER_DIR="$(mktemp -d)"
-WORKDIRS+=("$HELPER_DIR")
+HELPER_DIR="$(tmpdir)"
 YAML2JSON="$HELPER_DIR/yaml2json" # <file>, or YAML on stdin
 export YAML2JSON
 
@@ -153,8 +134,7 @@ backend_works || {
 # and `shellcheck` are no-ops that can be told to fail.
 # STUB_ACTIONLINT_EXIT / STUB_SHELLCHECK_EXIT control the exit code of
 # whichever actionlint/shellcheck the script picked.
-STUB_BIN="$(mktemp -d)"
-WORKDIRS+=("$STUB_BIN")
+STUB_BIN="$(tmpdir)"
 cat > "$STUB_BIN/yq" <<'EOF'
 #!/usr/bin/env bash
 echo "yq $*" >> "$STUB_LOG"
@@ -191,15 +171,13 @@ chmod +x "$STUB_BIN/yq" "$STUB_BIN/docker" "$STUB_BIN/actionlint" \
 # A stub dir without `yq`, to exercise the docker fallback for the parse,
 # and one without a local `actionlint`/`shellcheck`, which is the normal
 # case: neither is packaged for most machines.
-NO_YQ_BIN="$(mktemp -d)"
-WORKDIRS+=("$NO_YQ_BIN")
+NO_YQ_BIN="$(tmpdir)"
 cp "$STUB_BIN/docker" "$STUB_BIN/actionlint" "$NO_YQ_BIN/"
 chmod +x "$NO_YQ_BIN/docker" "$NO_YQ_BIN/actionlint"
 
 # A stub dir whose `jq` fails, for the case below: a check that cannot run
 # must fail the lint instead of reporting nothing to fix.
-BROKEN_JQ_BIN="$(mktemp -d)"
-WORKDIRS+=("$BROKEN_JQ_BIN")
+BROKEN_JQ_BIN="$(tmpdir)"
 cp "$STUB_BIN/docker" "$STUB_BIN/yq" "$BROKEN_JQ_BIN/"
 cat > "$BROKEN_JQ_BIN/jq" <<'EOF'
 #!/usr/bin/env bash
@@ -209,21 +187,18 @@ EOF
 chmod +x "$BROKEN_JQ_BIN/docker" "$BROKEN_JQ_BIN/yq" "$BROKEN_JQ_BIN/jq"
 
 # Docker and nothing else: every tool has to come from its image.
-DOCKER_ONLY_BIN="$(mktemp -d)"
-WORKDIRS+=("$DOCKER_ONLY_BIN")
+DOCKER_ONLY_BIN="$(tmpdir)"
 cp "$STUB_BIN/docker" "$DOCKER_ONLY_BIN/"
 chmod +x "$DOCKER_ONLY_BIN/docker"
 
-NO_ACTIONLINT_BIN="$(mktemp -d)"
-WORKDIRS+=("$NO_ACTIONLINT_BIN")
+NO_ACTIONLINT_BIN="$(tmpdir)"
 cp "$STUB_BIN/docker" "$STUB_BIN/yq" "$NO_ACTIONLINT_BIN/"
 chmod +x "$NO_ACTIONLINT_BIN/docker" "$NO_ACTIONLINT_BIN/yq"
 
 # A stub dir with every tool installed except docker, for the --images cases
 # below: forcing the pins on a machine with no docker has to fail loudly
 # rather than fall back to the local binaries the flag exists to bypass.
-NO_DOCKER_BIN="$(mktemp -d)"
-WORKDIRS+=("$NO_DOCKER_BIN")
+NO_DOCKER_BIN="$(tmpdir)"
 cp "$STUB_BIN/yq" "$STUB_BIN/actionlint" "$STUB_BIN/shellcheck" \
   "$NO_DOCKER_BIN/"
 chmod +x "$NO_DOCKER_BIN/yq" "$NO_DOCKER_BIN/actionlint" \
@@ -231,12 +206,11 @@ chmod +x "$NO_DOCKER_BIN/yq" "$NO_DOCKER_BIN/actionlint" \
 
 new_repo() {
   local repo
-  repo="$(mktemp -d)"
+  repo="$(tmpdir)"
   mkdir -p "$repo/scripts" "$repo/.github/workflows"
   cp "$LINT" "$repo/scripts/lint-workflows.sh"
   chmod +x "$repo/scripts/lint-workflows.sh"
   : > "$repo/stub.log"
-  WORKDIRS+=("$repo")
   echo "$repo"
 }
 
@@ -256,35 +230,6 @@ run_lint() { # <repo> [args...] — stdout+stderr in <repo>/out
     echo "FAIL: the lint called ${missing}which the harness does not put" \
       "on its PATH. It runs on stubs plus: ${CORE_BIN_CMDS[*]} — add the" \
       "command to CORE_BIN_CMDS in scripts/lint-workflows-test.sh."
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2> /dev/null; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — no '$2' in $1:"
-    sed 's/^/    /' "$1" 2> /dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_not_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2> /dev/null; then
-    echo "FAIL: $3 — unexpected '$2' in $1:"
-    sed 's/^/    /' "$1" 2> /dev/null
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $3"
-  fi
-}
-
-expect_eq() { # <actual> <expected> <test-name>
-  if [ "$1" = "$2" ]; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — expected '$2', got '$1'"
     FAILURES=$((FAILURES + 1))
   fi
 }
@@ -552,8 +497,9 @@ expect_not_contains "$r/exit-code" "0" "a shellcheck finding fails the script"
 # 17. No severity filter. shellcheck's `info` tier holds SC2086 and friends,
 #     so a `--severity` floor would trade real bugs for quiet — including
 #     quiet about the version-skew false positives it is tempting to reach
-#     for it over (see the disable on cleanup() above). Those get a
-#     line-level disable naming every code the releases in play emit.
+#     for it over (a trap handler is SC2317 to one release and SC2329 to
+#     another, #340). Those get a line-level disable naming every code the
+#     releases in play emit.
 r="$(new_repo)"
 good_workflow "$r" ci
 run_lint "$r"
@@ -895,10 +841,4 @@ expect_eq "$(cat "$r/exit-code")" 0 \
 expect_contains "$r/missing.log" "not-a-core-command" \
   "the PATH guard records a command missing from CORE_BIN_CMDS"
 
-echo
-if [ "$FAILURES" -eq 0 ]; then
-  echo "All checks passed."
-else
-  echo "$FAILURES check(s) failed."
-fi
-exit $((FAILURES > 0))
+finish_tests

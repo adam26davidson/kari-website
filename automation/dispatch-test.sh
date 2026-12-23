@@ -5,23 +5,15 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/test-helpers.sh
+source "$HERE/../scripts/test-helpers.sh"
 DISPATCH="$HERE/dispatch.sh"
 LIVENESS="$HERE/claim-liveness.sh"
-FAILURES=0
-WORKDIRS=()
-
-cleanup() {
-  for d in "${WORKDIRS[@]:-}"; do
-    [ -n "$d" ] && rm -rf "$d"
-  done
-}
-trap cleanup EXIT
 
 new_work() {
   local work
-  work="$(mktemp -d)"
+  work="$(tmpdir)"
   mkdir -p "$work/agents" "$work/state"
-  WORKDIRS+=("$work")
   echo "$work"
 }
 
@@ -38,8 +30,7 @@ new_work() {
 # reaches a launch without naming a stub hits this instead: it records
 # the invocation, says so on stderr (which dispatch.sh streams into the
 # run log), and exits non-zero so --wait reports a failure too.
-TRIPWIRE_DIR="$(mktemp -d)"
-WORKDIRS+=("$TRIPWIRE_DIR")
+TRIPWIRE_DIR="$(tmpdir)"
 TRIPWIRE_CLAUDE="$TRIPWIRE_DIR/claude-tripwire"
 TRIPWIRE_RECORD="$TRIPWIRE_DIR/launches"
 : >"$TRIPWIRE_RECORD"
@@ -137,57 +128,6 @@ decisions() { # <workdir> — every decision, space-separated
 
 ran_ago() { # <workdir> <name> <seconds-ago>
   echo "$(($(date +%s) - $3))" >"$1/state/$2.last-run"
-}
-
-expect_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2>/dev/null; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — no '$2' in $1:"
-    sed 's/^/    /' "$1" 2>/dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-# A missing file is a failure, not an absence: without this, every
-# expect_not_contains would pass for free on a launch that never happened.
-expect_not_contains() { # <file> <needle> <test-name>
-  if [ ! -e "$1" ]; then
-    echo "FAIL: $3 — expected file $1 (cannot assert '$2' is absent)"
-    FAILURES=$((FAILURES + 1))
-  elif grep -qF -- "$2" "$1" 2>/dev/null; then
-    echo "FAIL: $3 — unexpected '$2' in $1"
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $3"
-  fi
-}
-
-expect_eq() { # <actual> <expected> <test-name>
-  if [ "$1" = "$2" ]; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — expected '$2', got '$1'"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_file() { # <path> <test-name>
-  if [ -e "$1" ]; then
-    echo "ok: $2"
-  else
-    echo "FAIL: $2 — expected file $1"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_file_absent() { # <path> <test-name>
-  if [ -e "$1" ]; then
-    echo "FAIL: $2 — unexpected file $1"
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $2"
-  fi
 }
 
 # Asserts launch-free-ness positively, rather than inferring it from the
@@ -332,8 +272,7 @@ expect_eq "$(cat "$w/exit-code")" 0 "broken agent file exits 0"
 
 # 7. Real launch: stub claude receives flags and the frontmatter-stripped
 #    body; last-run and a log file are recorded.
-STUB_DIR="$(mktemp -d)"
-WORKDIRS+=("$STUB_DIR")
+STUB_DIR="$(tmpdir)"
 cat >"$STUB_DIR/claude-stub" <<'EOF'
 #!/usr/bin/env bash
 {
@@ -1116,8 +1055,7 @@ expect_eq "$(status_line "$w" issue-pipeline last-run)" never \
 # line prints, nothing counts it, and the harness still exits 0. The
 # tally at the end of the file adds this record in, so a fixture that
 # cannot be built turns the harness red no matter where it was built.
-FIXTURE_FAIL_DIR="$(mktemp -d)"
-WORKDIRS+=("$FIXTURE_FAIL_DIR")
+FIXTURE_FAIL_DIR="$(tmpdir)"
 FIXTURE_FAILURES="$FIXTURE_FAIL_DIR/fixture-failures"
 : >"$FIXTURE_FAILURES"
 
@@ -2101,13 +2039,8 @@ expect_eq "$(wc -l <"$FIXTURE_FAILURES")" "$selftest_before" \
 # escape can no longer be silent, not that this is the best diagnostic.
 expect_no_launch "no test reached an unstubbed launch"
 
-echo
 # git_q counts its failures on disk (see its definition): they can happen
 # inside a subshell, where an increment of this variable would not
 # survive the subshell's exit.
 FAILURES=$((FAILURES + $(wc -l <"$FIXTURE_FAILURES")))
-if [ "$FAILURES" -gt 0 ]; then
-  echo "$FAILURES test(s) FAILED"
-  exit 1
-fi
-echo "all tests passed"
+finish_tests

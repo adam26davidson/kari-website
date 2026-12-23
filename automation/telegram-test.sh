@@ -14,22 +14,15 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/test-helpers.sh
+source "$HERE/../scripts/test-helpers.sh"
 TELEGRAM="$HERE/telegram.sh"
-FAILURES=0
-WORKDIRS=()
-
-cleanup() {
-  for d in "${WORKDIRS[@]:-}"; do
-    [ -n "$d" ] && rm -rf "$d"
-  done
-}
-trap cleanup EXIT
 
 # Every test gets its own workdir, its own stubs and its own logs, so no
 # assertion can be satisfied by a leftover from the test before it.
 new_work() {
   local work
-  work="$(mktemp -d)"
+  work="$(tmpdir)"
   mkdir -p "$work/state" "$work/responses"
   : >"$work/curl-log"
   : >"$work/gh-log"
@@ -79,7 +72,6 @@ EOF
   echo '{"ok":true,"result":{"message_id":100}}' \
     >"$work/responses/sendMessage.json"
   echo '{"ok":true,"result":[]}' >"$work/responses/getUpdates.json"
-  WORKDIRS+=("$work")
   echo "$work"
 }
 
@@ -104,57 +96,6 @@ run_telegram() { # <workdir> [args...] — stdout in <workdir>/out, stderr in er
   KARI_AUTOMATION_PAUSE_FILE="$work/PAUSE" \
     bash "$TELEGRAM" "$@" >"$work/out" 2>"$work/err"
   echo $? >"$work/exit-code"
-}
-
-expect_eq() { # <actual> <expected> <test-name>
-  if [ "$1" = "$2" ]; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — expected '$2', got '$1'"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_contains() { # <file> <needle> <test-name>
-  if grep -qF -- "$2" "$1" 2>/dev/null; then
-    echo "ok: $3"
-  else
-    echo "FAIL: $3 — no '$2' in $1:"
-    sed 's/^/    /' "$1" 2>/dev/null || echo "    (missing file)"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-# A missing file is a failure, not an absence: otherwise every
-# expect_not_contains passes for free on a run that wrote nothing.
-expect_not_contains() { # <file> <needle> <test-name>
-  if [ ! -e "$1" ]; then
-    echo "FAIL: $3 — expected file $1 (cannot assert '$2' is absent)"
-    FAILURES=$((FAILURES + 1))
-  elif grep -qF -- "$2" "$1" 2>/dev/null; then
-    echo "FAIL: $3 — unexpected '$2' in $1"
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $3"
-  fi
-}
-
-expect_file() { # <path> <test-name>
-  if [ -e "$1" ]; then
-    echo "ok: $2"
-  else
-    echo "FAIL: $2 — expected file $1"
-    FAILURES=$((FAILURES + 1))
-  fi
-}
-
-expect_file_absent() { # <path> <test-name>
-  if [ -e "$1" ]; then
-    echo "FAIL: $2 — unexpected file $1"
-    FAILURES=$((FAILURES + 1))
-  else
-    echo "ok: $2"
-  fi
 }
 
 # The last getUpdates call the stub recorded — what an offset assertion
@@ -403,9 +344,4 @@ expect_contains "$w/gh-log" "issue comment 7" \
 expect_eq "$(sort -u "$w/gh-cwd-log")" "$(cd "$HERE/.." && pwd)" \
   "every gh call runs from the repo root, not the caller's cwd"
 
-echo
-if [ "$FAILURES" -gt 0 ]; then
-  echo "$FAILURES test(s) FAILED"
-  exit 1
-fi
-echo "all tests passed"
+finish_tests
