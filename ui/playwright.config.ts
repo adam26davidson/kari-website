@@ -35,9 +35,9 @@ export const PORT = 4173;
  *
  * It is set here rather than in `.env.test` on purpose. `.env.test` is also
  * what the visual-review workflow's `npm run build:test` reads, and that
- * bundle is driven by e2e/screenshots.mjs, which intercepts nothing — a head
- * sha there would send every capture off to karidavidson.com and
- * api.github.com for real. Scoped to this webServer, only
+ * bundle is driven by e2e/screenshots.mjs, which stubs only its own API's
+ * haiku list for a few named states — a head sha there would send every
+ * capture off to karidavidson.com and api.github.com for real. Scoped to this webServer, only
  * admin-whats-on-test.spec.ts sees it, and that file mocks every request the
  * page makes.
  */
