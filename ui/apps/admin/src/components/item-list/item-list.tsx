@@ -140,8 +140,11 @@ export function ItemList<T extends { id: string }>({
           )}
         </div>
         {/* The rows. A card of their own at phone width (see above), and
-            just the inside of the one card from `sm` up. */}
-        <div className="border-border bg-card divide-border divide-y rounded-xl border px-5 shadow-[0_1px_2px_rgba(74,62,40,0.06),0_8px_24px_rgba(74,62,40,0.06)] sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:pb-2 sm:shadow-none">
+            just the inside of the one card from `sm` up. `empty:hidden`
+            because it has nothing in it while the first load is in flight,
+            and an empty card of its own collapses to a stray bordered
+            sliver under the Add button at phone width (#1278). */}
+        <div className="empty:hidden border-border bg-card divide-border divide-y rounded-xl border px-5 shadow-[0_1px_2px_rgba(74,62,40,0.06),0_8px_24px_rgba(74,62,40,0.06)] sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:pb-2 sm:shadow-none">
           {/* Two ways for the list to come up empty, and they want opposite
               answers. A section with nothing in it used to render nothing at
               all between the search box and the add button — a bare gap where
