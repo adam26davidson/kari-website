@@ -37,9 +37,9 @@ export const PORT = 4173;
  * what the visual-review workflow's `npm run build:test` reads, and that
  * bundle is driven by e2e/screenshots.mjs, which stubs only its own API's
  * haiku list for a few named states — a head sha there would send every
- * capture off to karidavidson.com and api.github.com for real. Scoped to this webServer, only
- * admin-whats-on-test.spec.ts sees it, and that file mocks every request the
- * page makes.
+ * capture off to karidavidson.com and api.github.com for real. Scoped to
+ * this webServer, only admin-whats-on-test.spec.ts sees it, and that file
+ * mocks every request the page makes.
  */
 export const E2E_COMMIT_SHA = "e2e11ead0000000000000000000000000000cafe";
 

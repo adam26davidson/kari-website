@@ -28,6 +28,12 @@ interface Plan {
   targets: { route: string; name: string; states: PlannedState[] }[];
 }
 
+// Each `--list` spawn boots node and imports playwright: ~0.5 s on CI, but
+// 1.7-2.8 s on a loaded machine, so a test that spawns three would blow
+// vitest's default 5 s. Same explicit budget preview-server.test.ts gives
+// its subprocess.
+const SPAWN_BUDGET_MS = 20_000;
+
 function plan(...args: string[]): Plan {
   const stdout = execFileSync(process.execPath, [SCRIPT, ...args, "--list"], {
     cwd: UI_ROOT,
@@ -42,7 +48,7 @@ function statesOf(p: Plan): (PlannedState & { name: string })[] {
   );
 }
 
-describe("screenshots.mjs --list", () => {
+describe("screenshots.mjs --list", { timeout: SPAWN_BUDGET_MS }, () => {
   it("prints the plan without wiping the output directory", () => {
     // A sentinel in the directory the real capture wipes first: --list
     // must return before that wipe, or every vitest run would delete a
