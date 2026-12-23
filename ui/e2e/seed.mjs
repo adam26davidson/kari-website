@@ -133,7 +133,12 @@ const SEED_OBJECTS = [
   },
   {
     key: `blog/${SEED_BLOG_ID}.html`,
-    body: "<p>Seeded published post content.</p>",
+    // One link, so the editor's link bubble has something to open on — a
+    // named capture state in e2e/screenshot-states.mjs (#424). It opens
+    // the paragraph so it never wraps, even at 390px.
+    body:
+      '<p><a href="https://example.com/">A seeded link</a> opens this ' +
+      "seeded published post content.</p>",
     type: "text/html",
   },
   // Originals only, no thumbnails: the admin previews then exercise the

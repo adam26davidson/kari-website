@@ -31,6 +31,7 @@ on:
       - "ui/package.json"
       - "ui/package-lock.json"
       - "ui/e2e/screenshots.mjs"
+      - "ui/e2e/screenshot-states.mjs"
       # The static server the screenshots are captured against.
       - "ui/scripts/serve.mjs"
       - ".github/workflows/visual-review.yml"
@@ -165,7 +166,20 @@ jobs:
             tiles in order as one page. They cover the public pages
             and the
             admin pages (files named admin-*: list pages, editors opened
-            on a fixture item, and image cleanup). For the admin pages
+            on a fixture item, and image cleanup).
+
+            Some files are named <page>.<state>.<viewport>.png: the page
+            in a state opened on purpose before capture — a dialog, a
+            popover, a load failure stubbed on purpose, a loading
+            overlay held open. First read
+            ui/e2e/screenshots/named-states.md, which says what each
+            state deliberately shows. Judge such a capture on how the
+            state looks and reads (for admin files, also against the
+            design brief's error and confirm-dialog items); never report
+            an intended failure or overlay as a broken page. A state
+            capture is one viewport-height, not the full page.
+
+            For the admin pages
             also read docs/ui-design-brief.md and judge them against its
             principles and reviewer checklist — the admin is meant to feel
             calm and welcoming to its one non-technical user: one clear

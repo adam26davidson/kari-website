@@ -22,7 +22,9 @@ repo root dies with `ERR_MODULE_NOT_FOUND` instead of finding
 `ui/node_modules`. Put throwaway probes under `ui/e2e/` and run them from
 `ui/` — and delete them when done: `ui/tsconfig.e2e.json` type-checks
 every `.mjs` there, and `npm run test:coverage` runs that check, so a
-leftover probe with type errors fails the pre-push command.
+leftover probe with type errors fails the pre-push command. A probe is the
+fallback for a one-off look; a state worth seeing on every UI PR belongs
+in the named-states list instead (below), where CI's review sees it too.
 
 Full-page desktop + tablet + mobile PNGs land in `ui/e2e/screenshots/`, and
 the script asserts no horizontal overflow at each captured width plus a few
@@ -32,6 +34,55 @@ and need no credentials: since #266 the dev and test bundles sign
 themselves in, so a machine with no Auth0 credentials captures exactly what
 CI does. The admin pages are captured in their own browser context, so the
 public pages are still photographed as a visitor sees them.
+
+## Named states
+
+A plain capture photographs each page as it loads, so UI that only exists
+after an interaction or while the network misbehaves — a dialog, a
+popover, a load-error card, the loading overlay — would never be in a
+screenshot. `ui/e2e/screenshot-states.mjs` holds a short, explicit list of
+named states (#424). After a route's own capture, each of its states is
+captured from a fresh navigation as `<page>.<state>.<viewport>.png`, where
+`<page>` is the route's usual filename stem. Today's list:
+
+- `admin-haiku-list.delete-dialog` — the delete confirmation, opened and
+  left unanswered
+- `admin-haiku-list.load-error` — the haiku list request stubbed to 502
+- `admin-haiku-list.loading` — the same request held open, so the loading
+  overlay stays up
+- `admin-other-works-editor.link-bubble` — the link actions bubble, opened
+  on the link `e2e/seed.mjs` puts in the seeded post
+
+A state is captured at the device size only — one viewport-height, never
+grown or tiled, since the route's own capture already covers the full
+page — and it runs at the assert-only widths too. The script writes
+`named-states.md` beside the PNGs, one line per captured state saying what
+it shows on purpose; CI's reviewer reads it first, so an intended failure
+is not reported as a broken page. `node e2e/screenshots.mjs --list` (with
+or without `--routes`) prints the whole plan as JSON and exits without
+starting a browser or touching `e2e/screenshots/`.
+
+To add a state, add an entry to `CAPTURE_STATES`: the `page` it belongs to
+(a default route entry's `name`), a kebab-case `state`, a one-sentence
+`intent`, and one or both hooks — `before(page)` runs before navigation
+(`page.route` stubs: fulfil with an error, or never answer), `after(page)`
+runs once the page has loaded (clicks). Every stub is removed after the
+state's capture. The rules, also in the module's header:
+
+- Keep the list short: each state adds three PNGs to a review billed to
+  the maintainer's subscription. `ui/test/config/screenshot-states.test.ts`
+  caps it; raising the cap is a deliberate decision.
+- A hook may open destructive UI but must never answer it, and must leave
+  nothing saved — every route and width shares one seeded stack.
+- Hold a route rather than throttle the network, and give a held state
+  `waitUntil: "load"` (`networkidle` never comes while a request hangs).
+- Route handlers must be stateless: the dev bundle's StrictMode runs
+  effects twice, so a stubbed request can arrive twice.
+- Name an `overflowScope` for anything that opens an overlay. The page
+  check compares the document's scroll width with the viewport, which a
+  `position: fixed` element never widens; a scope adds a check that the
+  element lies inside the viewport and holds its own contents. A state
+  with no scope is covered for page-level overflow only.
 
 ## CI's visual review
 
