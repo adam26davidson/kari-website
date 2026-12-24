@@ -237,8 +237,11 @@ export function AdminOtherWorksPage() {
 
   const onDelete = (id: string) => {
     const post = postList.find((item) => item.id === id);
-    confirm(deleteConfirmationMessage("other works item", post?.title), () =>
-      deletePost(id),
+    confirm(
+      deleteConfirmationMessage("other works item", post?.title),
+      () => deletePost(id),
+      undefined,
+      { destructive: true },
     );
   };
 

@@ -218,6 +218,8 @@ describe("AdminHaigaPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       "Delete this untitled haiga?",
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 
@@ -232,6 +234,8 @@ describe("AdminHaigaPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       'Delete the haiga "winter moon"?',
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 

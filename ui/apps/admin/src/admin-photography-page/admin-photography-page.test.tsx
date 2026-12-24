@@ -313,6 +313,8 @@ describe("AdminPhotographyPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       'Delete the photography post "A Post"?',
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 
@@ -329,6 +331,8 @@ describe("AdminPhotographyPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       "Delete this untitled photography post?",
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 

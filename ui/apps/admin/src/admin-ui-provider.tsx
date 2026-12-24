@@ -10,7 +10,13 @@ import {
 import { Toaster, TOAST_DURATION_MS } from "./components/ui/toaster";
 import { Button } from "./components/ui/button";
 import { LoadingOverlay } from "./components/loading-overlay/loading-overlay";
-import { AdminUi, AdminUiContext, Notify } from "./admin-ui-context";
+import {
+  AdminUi,
+  AdminUiContext,
+  Confirm,
+  ConfirmOptions,
+  Notify,
+} from "./admin-ui-context";
 
 interface Loading {
   isLoading: boolean;
@@ -18,7 +24,7 @@ interface Loading {
   progress?: number;
 }
 
-interface Confirmation {
+interface Confirmation extends ConfirmOptions {
   message: string;
   onYes: () => void;
   onNo?: () => void;
@@ -73,9 +79,9 @@ export function AdminUiProvider({ children }: { children: React.ReactNode }) {
     () => setLoading({ isLoading: false, message: "" }),
     [],
   );
-  const confirm = useCallback(
-    (message: string, onYes: () => void, onNo?: () => void) =>
-      setConfirmation({ message, onYes, onNo }),
+  const confirm = useCallback<Confirm>(
+    (message, onYes, onNo, options) =>
+      setConfirmation({ message, onYes, onNo, ...options }),
     [],
   );
   const notify = useCallback<Notify>((message, type = "success") => {
@@ -169,7 +175,13 @@ export function AdminUiProvider({ children }: { children: React.ReactNode }) {
                   No
                 </Button>
               </AlertDialogCancel>
+              {/* A delete's Yes takes the list rows' outlined maroon, not
+                  the filled `danger`: the redesign keeps filled maroon for
+                  the cleanup page's own Delete button (#1281). */}
               <Button
+                variant={
+                  confirmation.destructive ? "dangerSecondary" : "primary"
+                }
                 className="admin-button"
                 onClick={answerWith(confirmation.onYes)}
               >

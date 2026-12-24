@@ -48,6 +48,13 @@ function Consumer() {
       <button onClick={() => confirm(LONG_NAME_MESSAGE, onYes)}>
         ask-about-long-name
       </button>
+      <button
+        onClick={() =>
+          confirm("Delete it?", onYes, undefined, { destructive: true })
+        }
+      >
+        ask-destructive
+      </button>
       <button onClick={() => notify("saved")}>notify-success</button>
       <button onClick={() => notify("broke", "error")}>notify-error</button>
     </div>
@@ -240,6 +247,44 @@ describe("AdminUiProvider confirmation dialog", () => {
     expect(
       [...dialog!.querySelectorAll(".admin-button")].map((b) => b.textContent),
     ).toEqual(["No", "Yes"]);
+  });
+
+  // A delete's Yes is the destructive choice, so it must not wear the
+  // filled green the dialog's other questions (and Save) give it: it takes
+  // the list rows' outlined maroon instead (#1281). jsdom applies no
+  // Tailwind, so these pin the recipe's own marker classes.
+  it("draws Yes in the outlined destructive style when asked to", async () => {
+    const { press } = renderProvider();
+    await press("ask-destructive");
+
+    const yes = screen.getByRole("button", { name: "Yes" });
+    expect(yes).toHaveClass("border-destructive", "text-destructive");
+    expect(yes).not.toHaveClass("bg-primary");
+    expect(yes).not.toHaveClass("bg-destructive");
+  });
+
+  it("keeps the filled primary Yes for an ordinary question", async () => {
+    const { press } = renderProvider();
+    await press("ask");
+
+    const yes = screen.getByRole("button", { name: "Yes" });
+    expect(yes).toHaveClass("bg-primary");
+    expect(yes).not.toHaveClass("text-destructive");
+  });
+
+  // Restyling Yes must not move the safe answer: No still takes focus,
+  // and the labels and their order stay as they are.
+  it("still focuses No on a destructive question", async () => {
+    const { user, press } = renderProvider();
+    await press("ask-destructive");
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "No" })).toHaveFocus();
+    });
+    expect(screen.getByRole("button", { name: "No" })).toHaveClass("bg-card");
+    await user.keyboard("{Enter}");
+    expect(onYes).not.toHaveBeenCalled();
+    expect(screen.queryByText("Delete it?")).toBeNull();
   });
 
   // The question quotes unvetted user text, so the title has to wrap a run

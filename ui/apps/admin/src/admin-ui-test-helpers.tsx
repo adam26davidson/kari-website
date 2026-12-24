@@ -7,7 +7,7 @@ import {
   RouterProvider,
   To,
 } from "react-router";
-import { AdminUi, AdminUiContext } from "./admin-ui-context";
+import { AdminUi, AdminUiContext, Confirm } from "./admin-ui-context";
 import {
   AssistantContext,
   AssistantContextValue,
@@ -19,9 +19,7 @@ import { AssistantProvider } from "./assistant/assistant-provider";
 export interface AdminUiMock extends AdminUi {
   showLoading: Mock<(message: string, progress?: number) => void>;
   hideLoading: Mock<() => void>;
-  confirm: Mock<
-    (message: string, onYes: () => void, onNo?: () => void) => void
-  >;
+  confirm: Mock<Confirm>;
   notify: Mock<(message: string, type?: "success" | "error") => void>;
 }
 

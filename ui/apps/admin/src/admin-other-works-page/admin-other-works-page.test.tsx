@@ -751,6 +751,8 @@ describe("AdminOtherWorksPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       'Delete the other works item "A Post"?',
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 
@@ -765,6 +767,8 @@ describe("AdminOtherWorksPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       "Delete this untitled other works item?",
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 
