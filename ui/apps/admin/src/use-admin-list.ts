@@ -19,8 +19,11 @@ export interface AdminList<T> {
    */
   setList: (list: Array<T>) => void;
   /**
-   * True once the initial load has settled (successfully or not) — lets
-   * URL-driven pages hold off judging an editor id until the list is real.
+   * True once the latest load has settled (successfully or not), and false
+   * again while a retry is in flight — the list is `[]` then only because
+   * nothing has arrived. Lets URL-driven pages hold off judging an editor
+   * id, and the list hold off calling the section empty (#1278), until the
+   * list is real.
    */
   loaded: boolean;
   loadFailed: boolean;
@@ -57,6 +60,10 @@ export function useAdminList<T extends { id: string }>({
 
   const load = useCallback(async () => {
     showLoading(`Loading ${noun}...`);
+    // Reset together: a retry clears the failure, which brings the list
+    // page back, and that page must not take the empty list for a loaded
+    // one while the retry is in flight.
+    setLoaded(false);
     setLoadFailed(false);
     try {
       const data = await getList(getAccessTokenSilently);

@@ -255,10 +255,12 @@ export async function answerNo(adminUi: AdminUiMock) {
 }
 
 /**
- * Holds a list page's first load open and checks that the page makes no
- * claim about the section being empty until that load settles — and that
- * the empty state does arrive once an empty list has (#1278). `holdLoad`
- * installs the given pending promise as the page's list fetch.
+ * Checks that a list page makes no claim about the section being empty
+ * while its list is unknown (#1278): through the first load, and again
+ * through a Retry after that load failed — the flaky connection the
+ * claim is likeliest on. The empty state must still arrive once an empty
+ * list has. `holdLoad` installs the given pending promise as the page's
+ * list fetch; it is called once per load.
  */
 export async function expectNoEmptyClaimWhileLoading(
   ui: React.ReactElement,
@@ -266,18 +268,31 @@ export async function expectNoEmptyClaimWhileLoading(
   holdLoad: (load: Promise<never[]>) => void,
   emptyCopy: string,
 ) {
-  let resolveLoad!: (list: never[]) => void;
-  holdLoad(
-    new Promise((resolve) => {
-      resolveLoad = resolve;
-    }),
-  );
-  renderAdminPage(ui, path);
-
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const holdNextLoad = () => {
+    let settle!: { resolve: (list: never[]) => void; reject: () => void };
+    holdLoad(
+      new Promise((resolve, reject) => {
+        settle = { resolve, reject: () => reject(new Error("GET failed")) };
+      }),
+    );
+    return settle;
+  };
   // The list page is up (its Add button is there) but its data is not.
-  expect(screen.getByRole("button", { name: /^Add / })).toBeTruthy();
-  expect(screen.queryByText(emptyCopy)).toBeNull();
+  const expectNoClaim = () => {
+    expect(screen.getByRole("button", { name: /^Add / })).toBeTruthy();
+    expect(screen.queryByText(emptyCopy)).toBeNull();
+  };
 
-  await act(async () => resolveLoad([]));
+  const firstLoad = holdNextLoad();
+  renderAdminPage(ui, path);
+  expectNoClaim();
+
+  await act(async () => firstLoad.reject());
+  const retry = holdNextLoad();
+  await act(async () => screen.getByRole("button", { name: "Retry" }).click());
+  expectNoClaim();
+
+  await act(async () => retry.resolve([]));
   expect(screen.getByText(emptyCopy)).toBeTruthy();
 }
