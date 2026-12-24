@@ -560,11 +560,16 @@ test.describe("blog (other works)", () => {
         const toolbar = document
           .querySelector(".control-group")!
           .getBoundingClientRect();
+        const surface = document
+          .querySelector(".tiptap-container .editor")!
+          .getBoundingClientRect();
         return {
           linkTop: a.top,
           gap: b.top - a.bottom,
           bubbleTop: b.top,
           toolbarBottom: toolbar.bottom,
+          leftGap: b.left - surface.left,
+          rightGap: surface.right - b.right,
         };
       });
     await expect
@@ -575,6 +580,11 @@ test.describe("blog (other works)", () => {
     // The link is on the first line: exactly where a bubble placed above
     // it used to sit on the toolbar's first controls (#989).
     expect(before.bubbleTop).toBeGreaterThanOrEqual(before.toolbarBottom);
+    // Centred under words at the start of the line, the bubble reached
+    // past the card's left edge (#1279); shift keeps it 8px inside the
+    // writing surface on both sides.
+    expect(before.leftGap).toBeGreaterThanOrEqual(7);
+    expect(before.rightGap).toBeGreaterThanOrEqual(7);
 
     // Scroll the page, not the window: `.admin-content` is what moves.
     await scroller.evaluate((el) => {
