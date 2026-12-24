@@ -8,6 +8,7 @@ import { ImageService } from "@kari/shared/services/images";
 import { TokenGetter } from "@kari/shared/services/http";
 import {
   answerYes,
+  expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
 } from "../admin-ui-test-helpers";
@@ -1267,4 +1268,14 @@ describe("AdminOtherWorksPage new item", () => {
     const created = (savedList as BlogPost[]).find((p) => p.id !== "b1");
     expect(created?.date).toBe("2026-01-01T00:00:00.000Z");
   });
+});
+
+describe("AdminOtherWorksPage before the list has loaded", () => {
+  it("does not call the section empty while the list is loading", () =>
+    expectNoEmptyClaimWhileLoading(
+      <AdminOtherWorksPage />,
+      "/other-works/:id?",
+      (load) => vi.mocked(BlogService.getListFromApi).mockReturnValue(load),
+      "No other works yet. Add your first one.",
+    ));
 });

@@ -11,6 +11,7 @@ import {
 } from "@kari/shared/utils/upload-size";
 import {
   answerYes,
+  expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
 } from "../admin-ui-test-helpers";
@@ -671,4 +672,15 @@ describe("AdminPhotographyPage routing", () => {
     await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
     rowButton("Edit");
   });
+});
+
+describe("AdminPhotographyPage before the list has loaded", () => {
+  it("does not call the section empty while the list is loading", () =>
+    expectNoEmptyClaimWhileLoading(
+      <AdminPhotographyPage />,
+      "/photography/:id?",
+      (load) =>
+        vi.mocked(PhotographyService.getListFromApi).mockReturnValue(load),
+      "No photography posts yet. Add your first one.",
+    ));
 });

@@ -6,6 +6,7 @@ import { HaikuService } from "@kari/shared/services/haiku";
 import {
   answerNo,
   answerYes,
+  expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
   waitUntilClean,
@@ -496,4 +497,14 @@ describe("AdminHaikuPage routing", () => {
     expect(await screen.findByText("changed line")).toBeInTheDocument();
     expect(adminUi.confirm).not.toHaveBeenCalled();
   });
+});
+
+describe("AdminHaikuPage before the list has loaded", () => {
+  it("does not call the section empty while the list is loading", () =>
+    expectNoEmptyClaimWhileLoading(
+      <AdminHaikuPage />,
+      "/haiku/:id?",
+      (load) => vi.mocked(HaikuService.getListFromApi).mockReturnValue(load),
+      "No haiku yet. Add your first one.",
+    ));
 });

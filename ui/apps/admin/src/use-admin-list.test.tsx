@@ -95,6 +95,27 @@ describe("useAdminList loaded flag", () => {
     expect(await screen.findByText("retry")).toBeInTheDocument();
     expect(screen.getByText("loaded: true")).toBeInTheDocument();
   });
+
+  // A retry starts from an empty list again: until it settles, nothing is
+  // known about the section, so a page must not judge it — neither call
+  // it empty nor rule an editor id stale (#1278).
+  it("goes back to false while a retry is in flight", async () => {
+    getList.mockRejectedValueOnce(new Error("GET failed"));
+    let resolveRetry!: (list: Array<Item>) => void;
+    getList.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRetry = resolve;
+      }),
+    );
+    renderWithAdminUi(<Host />);
+
+    fireEvent.click(await screen.findByText("retry"));
+    expect(await screen.findByText("loaded: false")).toBeInTheDocument();
+
+    await act(async () => resolveRetry([{ id: "a", name: "alpha" }]));
+    expect(screen.getByText("alpha")).toBeInTheDocument();
+    expect(screen.getByText("loaded: true")).toBeInTheDocument();
+  });
 });
 
 describe("useAdminList loading", () => {

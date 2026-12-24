@@ -11,6 +11,7 @@ import {
 } from "@kari/shared/utils/upload-size";
 import {
   answerYes,
+  expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
 } from "../admin-ui-test-helpers";
@@ -628,4 +629,14 @@ describe("AdminHaigaPage routing", () => {
     expect(router.state.location.pathname).toBe("/haiga");
     expect(adminUi.confirm).not.toHaveBeenCalled();
   });
+});
+
+describe("AdminHaigaPage before the list has loaded", () => {
+  it("does not call the section empty while the list is loading", () =>
+    expectNoEmptyClaimWhileLoading(
+      <AdminHaigaPage />,
+      "/haiga/:id?",
+      (load) => vi.mocked(HaigaService.getListFromApi).mockReturnValue(load),
+      "No haiga yet. Add your first one.",
+    ));
 });

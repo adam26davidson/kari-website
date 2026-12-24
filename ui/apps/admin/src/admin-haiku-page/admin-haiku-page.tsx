@@ -159,6 +159,7 @@ export function AdminHaikuPage() {
   ) : (
     <ItemList
       items={haikuList}
+      loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.
       title="Haiku"
       noun="haiku"

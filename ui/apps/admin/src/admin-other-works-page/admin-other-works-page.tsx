@@ -344,6 +344,7 @@ export function AdminOtherWorksPage() {
   ) : (
     <ItemList
       items={postList}
+      loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.
       title="Other works"
       noun="other works"
