@@ -10,22 +10,41 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import { Button } from "../ui/button";
 import { shouldShowLinkBubble } from "./link-bubble-visibility";
 
+/** Room the bubble keeps from the writing surface's side edges, in px. */
+const BUBBLE_EDGE_GAP = 8;
+
 /**
  * Below its link, like a link chip in a docs app. The toolbar sits directly
  * above the post, so a bubble placed above a first-line link used to cover
  * its first controls (#989); hanging below, it cannot reach the toolbar on
- * any line. Offset, flip and shift stay the plugin's defaults, so the
- * bubble only goes above when there is no room below it — which, for a
- * first-line link clicked at the very bottom of the screen, still puts it
- * on the toolbar rather than cutting it off.
+ * any line. Offset and flip stay the plugin's defaults, so the bubble only
+ * goes above when there is no room below it — which, for a first-line link
+ * clicked at the very bottom of the screen, still puts it on the toolbar
+ * rather than cutting it off.
+ *
+ * Shift is the one default replaced. Centred under a short link at the
+ * start of a line, the bubble reaches well left of the words; the
+ * default shift only stops it at the scroller's edge, with no gap, so it
+ * hung off the editor card at 1280px and sat flush on the screen edge at
+ * 390px (#1279). Bounded by the element the plugin appends it to — the
+ * `.editor` wrapper, the writing surface's full width — it stays inside
+ * the card with a margin. Only sideways: shift leaves the cross axis
+ * alone, so the bubble still hangs below its link.
  *
  * Module-level on purpose: the plugin wrapper dispatches an options update
  * whenever this object's identity changes, and every transaction
  * re-renders the toolbar, so an inline literal would feed back on itself.
+ * Hence the boundary is derived when floating-ui runs, not captured here.
  */
 const BUBBLE_OPTIONS: NonNullable<
   ComponentProps<typeof BubbleMenu>["options"]
-> = { placement: "bottom" };
+> = {
+  placement: "bottom",
+  shift: ({ elements }) => ({
+    boundary: elements.floating.parentElement ?? "clippingAncestors",
+    padding: BUBBLE_EDGE_GAP,
+  }),
+};
 
 /**
  * The address of the link under the cursor, with the actions for it: open
@@ -59,7 +78,7 @@ export const LinkBubbleMenu = ({
       shouldShow={shouldShowLinkBubble}
       options={BUBBLE_OPTIONS}
       // Narrow enough to sit beside the words it belongs to at 390px,
-      // where the plugin's shift middleware nudges it back on screen.
+      // where shift nudges it back inside the writing surface.
       className="border-border bg-card flex max-w-[280px] items-center gap-2 rounded-lg border p-1.5 shadow-[0_4px_16px_rgba(74,62,40,0.16)]"
       role="group"
       aria-label="link actions"

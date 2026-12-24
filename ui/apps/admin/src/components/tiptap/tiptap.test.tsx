@@ -841,6 +841,32 @@ describe("Tiptap link bubble menu", () => {
     expect(bubbleOptions.seen.at(-1)).toBe(bubbleOptions.seen.at(-2));
   });
 
+  it("keeps the bubble inside the writing surface, clear of its edges", async () => {
+    // Centred under a link at the start of a line, the bubble used to hang
+    // off the card's left edge, or sit flush on the screen edge at 390px
+    // (#1279). Shift is bounded by the element the plugin appends the
+    // bubble to — the `.editor` wrapper — with a margin to spare.
+    renderTiptap(LINKED);
+    await focusEditor();
+    const { shift } = bubbleOptions.seen.at(-1) as {
+      shift: (state: unknown) => { boundary: unknown; padding: number };
+    };
+    expect(typeof shift).toBe("function");
+
+    const wrapper = document.createElement("div");
+    const floating = document.createElement("div");
+    wrapper.append(floating);
+    const derived = shift({ elements: { floating } });
+    expect(derived.boundary).toBe(wrapper);
+    expect(derived.padding).toBeGreaterThan(0);
+
+    // Not yet appended anywhere: fall back to the plugin's own boundary.
+    const loose = document.createElement("div");
+    expect(shift({ elements: { floating: loose } }).boundary).toBe(
+      "clippingAncestors",
+    );
+  });
+
   it("shows the link's address with edit and remove actions", async () => {
     renderTiptap(LINKED);
     await focusEditor();
