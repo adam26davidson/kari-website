@@ -88,7 +88,7 @@ describe("AdminHaikuPage loading", () => {
     expect(screen.getByRole("heading", { name: "Haiku" })).toBeInTheDocument();
   });
 
-  it("shows the section, not an editor, when a deep link's load fails", async () => {
+  it("shows the section, not an editor, on a failed deep link", async () => {
     vi.mocked(HaikuService.getListFromApi).mockRejectedValue(
       new Error("GET failed"),
     );

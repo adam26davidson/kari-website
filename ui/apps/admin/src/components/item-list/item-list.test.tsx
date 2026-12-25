@@ -65,7 +65,7 @@ describe("ItemList", () => {
       onRetry: vi.fn(),
     });
 
-    it("keeps the section title and shows the load error in place of the list", () => {
+    it("keeps the title and shows the load error in place of the list", () => {
       renderList({ loadError: loadError() });
 
       expect(
