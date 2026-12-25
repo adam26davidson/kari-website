@@ -14,7 +14,6 @@ import {
   newEditorImage,
 } from "./components/photography-post-editor/editor-image";
 import { PhotographyPostSummary } from "./components/photography-post-summary/photography-post-summary";
-import { LoadError } from "../components/load-error/load-error";
 import { ItemList } from "../components/item-list/item-list";
 import { deleteConfirmationMessage } from "../delete-confirmation";
 import { itemName } from "../item-name";
@@ -259,13 +258,8 @@ export function AdminPhotographyPage() {
     navigate(listUrl);
   };
 
-  if (loadFailed) {
-    return (
-      <LoadError message="Failed to load photography posts." onRetry={load} />
-    );
-  }
-
-  return openPost ? (
+  // An editor must never open over a failed load.
+  return openPost && !loadFailed ? (
     <PhotographyPostEditor
       post={openPost}
       setPost={setOpenPost}
@@ -277,6 +271,11 @@ export function AdminPhotographyPage() {
     />
   ) : (
     <ItemList
+      loadError={
+        loadFailed
+          ? { message: "Failed to load photography posts.", onRetry: load }
+          : undefined
+      }
       items={postList}
       loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.

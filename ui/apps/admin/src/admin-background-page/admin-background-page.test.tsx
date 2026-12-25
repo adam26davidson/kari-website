@@ -139,6 +139,11 @@ describe("AdminBackgroundPage initial load", () => {
       await screen.findByText("Failed to load the site's appearance settings."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Save")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    // But the page still says where she is.
+    expect(
+      screen.getByRole("heading", { name: "Appearance" }),
+    ).toBeInTheDocument();
   });
 
   it("shows no editor until the settings have arrived", async () => {

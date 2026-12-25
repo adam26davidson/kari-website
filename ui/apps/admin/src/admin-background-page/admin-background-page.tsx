@@ -194,12 +194,22 @@ export function AdminBackgroundPage() {
 
   const showingDefault = !imageFile && settings.backgroundPhoto === "";
 
+  // Shared by the failed and the loaded page, so the title keeps its
+  // place whichever one shows (#1287).
+  const column = "mx-auto flex w-full max-w-[1080px] flex-col gap-7";
+  const title = <PageTitle>Appearance</PageTitle>;
+
+  // Only the title and the error: no card she could edit and save from
+  // settings that never arrived.
   if (loadFailed) {
     return (
-      <LoadError
-        message="Failed to load the site's appearance settings."
-        onRetry={fetchData}
-      />
+      <div className={column}>
+        {title}
+        <LoadError
+          message="Failed to load the site's appearance settings."
+          onRetry={fetchData}
+        />
+      </div>
     );
   }
 
@@ -212,8 +222,8 @@ export function AdminBackgroundPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-7">
-      <PageTitle>Appearance</PageTitle>
+    <div className={column}>
+      {title}
       {/* Two columns of cards on a wide screen, one calm column below it
           — what the boards draw (Appearance.png / AppearanceMobile.png).
           Fonts spans both because its four samples need the width more

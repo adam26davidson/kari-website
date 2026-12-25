@@ -109,6 +109,13 @@ describe("HomePageEditor initial load", () => {
     expect(
       screen.queryByLabelText("Your welcome text"),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText("Save")).not.toBeInTheDocument();
+    // But the page still greets her, as it does in every other state.
+    expect(
+      screen.getByRole("heading", {
+        name: /^Good (morning|afternoon|evening), Kari$/,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("greets her by name and labels both of its fields", async () => {

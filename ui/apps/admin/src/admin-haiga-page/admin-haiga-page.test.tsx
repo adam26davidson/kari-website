@@ -493,6 +493,9 @@ describe("AdminHaigaPage load failure", () => {
     await screen.findByText("Failed to load haiga.");
     // No editable list — saving one would overwrite the real data.
     expect(screen.queryByRole("button", { name: "Add a haiga" })).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    // But the page still says where she is.
+    expect(screen.getByRole("heading", { name: "Haiga" })).toBeInTheDocument();
 
     // Retry reloads and shows the list.
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

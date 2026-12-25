@@ -129,12 +129,25 @@ export function HomePageEditor() {
     }
   };
 
+  // Shared by the failed and the loaded page, so the greeting keeps its
+  // place whichever one shows (#1287). It comes from her account and the
+  // clock, not from the load, so it is true in both.
+  const column = "mx-auto flex w-full max-w-[720px] flex-col gap-8";
+  const title = (
+    <PageTitle>{greetingFor(new Date().getHours(), name)}</PageTitle>
+  );
+
+  // Only the greeting and the error: no field she could edit and save
+  // over the real home page.
   if (loadFailed) {
     return (
-      <LoadError
-        message="Failed to load home page data."
-        onRetry={fetchHomePageData}
-      />
+      <div className={column}>
+        {title}
+        <LoadError
+          message="Failed to load home page data."
+          onRetry={fetchHomePageData}
+        />
+      </div>
     );
   }
 
@@ -144,9 +157,10 @@ export function HomePageEditor() {
 
   return (
     // `home-page-editor` is not styling — it is how the e2e home journey
-    // finds this page's textarea (e2e/admin-journeys.spec.ts).
-    <div className="home-page-editor mx-auto flex w-full max-w-[720px] flex-col gap-8">
-      <PageTitle>{greetingFor(new Date().getHours(), name)}</PageTitle>
+    // finds this page's textarea (e2e/admin-journeys.spec.ts), so it stays
+    // off the failed page above, which has none.
+    <div className={`home-page-editor ${column}`}>
+      {title}
       <Card className="flex flex-col gap-6 p-5 sm:p-8">
         <div className="flex flex-col gap-2">
           {/* No `htmlFor`: the picker is a composite, not one

@@ -525,6 +525,11 @@ describe("AdminPhotographyPage load failure", () => {
     expect(
       screen.queryByRole("button", { name: "Add a photography post" }),
     ).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    // But the page still says where she is.
+    expect(
+      screen.getByRole("heading", { name: "Photography" }),
+    ).toBeInTheDocument();
 
     // Retry reloads and shows the list.
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

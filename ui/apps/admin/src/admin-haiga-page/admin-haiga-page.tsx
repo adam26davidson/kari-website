@@ -10,7 +10,6 @@ import {
   removeItemById,
 } from "@kari/shared/utils/data-list-helpers";
 import { apiImageUrl } from "@kari/shared/utils/image-management-helpers";
-import { LoadError } from "../components/load-error/load-error";
 import { ItemList } from "../components/item-list/item-list";
 import { deleteConfirmationMessage } from "../delete-confirmation";
 import { itemName } from "../item-name";
@@ -199,11 +198,8 @@ export function AdminHaigaPage() {
     }
   };
 
-  if (loadFailed) {
-    return <LoadError message="Failed to load haiga." onRetry={load} />;
-  }
-
-  return openHaiga ? (
+  // An editor must never open over a failed load.
+  return openHaiga && !loadFailed ? (
     <HaigaEditor
       haiga={openHaiga}
       setHaiga={setOpenHaiga}
@@ -218,6 +214,11 @@ export function AdminHaigaPage() {
     />
   ) : (
     <ItemList
+      loadError={
+        loadFailed
+          ? { message: "Failed to load haiga.", onRetry: load }
+          : undefined
+      }
       items={haigaList}
       loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.

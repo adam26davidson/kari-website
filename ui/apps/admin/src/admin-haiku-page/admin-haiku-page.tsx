@@ -8,7 +8,6 @@ import {
   removeItemById,
 } from "@kari/shared/utils/data-list-helpers";
 import { HaikuEditor } from "./components/haiku-editor/haiku-editor";
-import { LoadError } from "../components/load-error/load-error";
 import { ItemList } from "../components/item-list/item-list";
 import { deleteConfirmationMessage } from "../delete-confirmation";
 import { itemName } from "../item-name";
@@ -145,11 +144,8 @@ export function AdminHaikuPage() {
     await saveList(newHaikuList, "Haiku saved");
   };
 
-  if (loadFailed) {
-    return <LoadError message="Failed to load haiku." onRetry={load} />;
-  }
-
-  return openHaiku ? (
+  // An editor must never open over a failed load.
+  return openHaiku && !loadFailed ? (
     <HaikuEditor
       haiku={openHaiku}
       setHaiku={setOpenHaiku}
@@ -161,6 +157,11 @@ export function AdminHaikuPage() {
     />
   ) : (
     <ItemList
+      loadError={
+        loadFailed
+          ? { message: "Failed to load haiku.", onRetry: load }
+          : undefined
+      }
       items={haikuList}
       loaded={loaded}
       // Matches the sidebar link, so the page says which section she is in.
