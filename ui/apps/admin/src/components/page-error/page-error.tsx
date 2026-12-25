@@ -15,14 +15,15 @@ interface PageErrorProps {
  * The boundary wraps the whole admin section, outside the shell, so when
  * this shows there is no sidebar and no `.admin-content` gutter around
  * it; the wrapper gives the card the shell's own gutter (admin.css) so it
- * never sits flush against the edge of the page.
+ * never sits flush against the edge of the page, and centres it, since
+ * here there is no page title for it to line up under.
  */
 export function PageError({ error }: PageErrorProps) {
   // A failed lazy-chunk fetch usually means a redeploy replaced the files
   // this tab still points at; say so instead of the generic message.
   const chunk = isChunkLoadError(error);
   return (
-    <div className="w-full px-[18px] py-8 sm:px-8">
+    <div className="flex w-full justify-center px-[18px] py-8 sm:px-8">
       <LoadError
         message={
           chunk

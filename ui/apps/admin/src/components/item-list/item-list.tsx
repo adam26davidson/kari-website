@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { LoadError } from "../load-error/load-error";
 import { PageTitle } from "../page-title/page-title";
 
 /**
@@ -10,6 +11,13 @@ import { PageTitle } from "../page-title/page-title";
  * view can be bookmarked or shared.
  */
 const SEARCH_PARAM = "q";
+
+/**
+ * The page column, shared by the loaded list and the failed-load state so
+ * the title sits in exactly the same place in both: Retry swaps one for
+ * the other under a title that must not move.
+ */
+const COLUMN = "mx-auto flex w-full max-w-[840px] flex-col gap-4 sm:gap-6";
 
 export interface ItemListProps<T extends { id: string }> {
   items: Array<T>;
@@ -20,6 +28,13 @@ export interface ItemListProps<T extends { id: string }> {
    * dim (#1278). Required, so no list page can forget to pass it.
    */
   loaded: boolean;
+  /**
+   * Set when the page's load failed. The list then shows only its title
+   * and the load error with its Retry: no search, no Add, no rows, no
+   * empty-state copy, whatever `items` holds. Editing must never start
+   * from unloaded data, or a save would overwrite the real list (#1287).
+   */
+  loadError?: { message: string; onRetry: () => void };
   renderItem: (item: T) => React.ReactNode;
   /** The section's name ("Haiku"), matching its sidebar link, so the page
       says where she is rather than opening with a bare search field. */
@@ -66,10 +81,15 @@ export interface ItemListProps<T extends { id: string }> {
  * never two behind breakpoint hiding: a second "Add a haiku" in the
  * document would break both the page tests' singular `getByRole` and the
  * e2e journeys' strict mode.
+ *
+ * When the load failed (`loadError`), the page keeps its title and the
+ * load-error card stands where the card of rows would be, so she still
+ * sees which section she is in (#1287).
  */
 export function ItemList<T extends { id: string }>({
   items,
   loaded,
+  loadError,
   renderItem,
   title,
   onNewItem,
@@ -102,8 +122,18 @@ export function ItemList<T extends { id: string }>({
     ? items.filter((item) => getSearchText(item).toLowerCase().includes(needle))
     : items;
 
+  // After the hooks, which must run on every render.
+  if (loadError) {
+    return (
+      <div className={COLUMN}>
+        <PageTitle>{title}</PageTitle>
+        <LoadError message={loadError.message} onRetry={loadError.onRetry} />
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-[840px] flex-col gap-4 sm:gap-6">
+    <div className={COLUMN}>
       <PageTitle>{title}</PageTitle>
       {/* The card, from `sm` up. At phone width it spends no chrome at
           all, so the search and Add stand on the paper and only the rows

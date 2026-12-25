@@ -83,6 +83,28 @@ describe("AdminHaikuPage loading", () => {
     expect(
       screen.queryByRole("button", { name: "Add a haiku" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    // But the page still says where she is.
+    expect(screen.getByRole("heading", { name: "Haiku" })).toBeInTheDocument();
+  });
+
+  it("shows the section, not an editor, when a deep link's load fails", async () => {
+    vi.mocked(HaikuService.getListFromApi).mockRejectedValue(
+      new Error("GET failed"),
+    );
+    renderPage("/haiku/h1");
+
+    expect(
+      await screen.findByText("Failed to load haiku."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Haiku" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Edit haiku" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Save" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/line 1/)).not.toBeInTheDocument();
   });
 
   it("retries the load from the error state", async () => {

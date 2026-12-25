@@ -13,8 +13,13 @@ interface LoadErrorProps {
 
 /**
  * Shown when an admin page fails to load its data, with a Retry action. It
- * replaces the editor entirely: editing must never start from unloaded
- * data, or a save would overwrite the real content.
+ * stands in for the page's CONTENT, under the page's own heading (#1287),
+ * so she still sees which page she is on. Nothing editable or saveable may
+ * render beside it: editing must never start from unloaded data, or a save
+ * would overwrite the real content.
+ *
+ * Callers place it: left-aligned under a page title, the same edge the
+ * title sits on, or centred by `PageError`, where it is the whole page.
  *
  * An admin fork of the shared `LoadError` (#832), not a restyle of it: the
  * shared one still dresses three public pages, whose appearance is out of
@@ -33,9 +38,10 @@ interface LoadErrorProps {
  * `waitForIdle` in e2e/helpers.ts should fail on.
  *
  * Calm rather than alarmed (docs/ui-design-brief.md §1, §3): the filled
- * maroon block is for a warning inside a page she keeps using, whereas this
- * one IS the page, so only the mark carries the colour — the same
- * `CircleAlert` the failed-save toast shows.
+ * maroon block is for a warning inside a page she keeps using, whereas
+ * here the page has nothing else to use until the load works, so only the
+ * mark carries the colour — the same `CircleAlert` the failed-save toast
+ * shows.
  */
 export function LoadError({
   message,
@@ -46,7 +52,7 @@ export function LoadError({
   return (
     <Card
       role="alert"
-      className="admin-load-error mx-auto flex w-full max-w-[560px] flex-col gap-4 p-5 sm:p-6"
+      className="admin-load-error flex w-full max-w-[560px] flex-col gap-4 p-5 sm:p-6"
     >
       <div className="flex flex-row items-start gap-3">
         <CircleAlert

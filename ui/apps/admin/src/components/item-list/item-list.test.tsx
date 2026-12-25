@@ -18,6 +18,7 @@ function renderList(overrides?: {
   items?: Array<{ id: string; name: string }>;
   entries?: Array<string>;
   loaded?: boolean;
+  loadError?: { message: string; onRetry: () => void };
 }) {
   const onNewItem = vi.fn();
   const onEdit = vi.fn();
@@ -31,6 +32,7 @@ function renderList(overrides?: {
           <ItemList
             items={overrides?.items ?? items}
             loaded={overrides?.loaded ?? true}
+            loadError={overrides?.loadError}
             title="Things"
             noun="things"
             addLabel="Add a thing"
@@ -57,6 +59,54 @@ const search = (query: string) =>
   });
 
 describe("ItemList", () => {
+  describe("when the load failed", () => {
+    const loadError = () => ({
+      message: "Failed to load things.",
+      onRetry: vi.fn(),
+    });
+
+    it("keeps the section title and shows the load error in place of the list", () => {
+      renderList({ loadError: loadError() });
+
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Things" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Failed to load things.",
+      );
+    });
+
+    // Editing must never start from unloaded data: whatever `items` holds,
+    // a save from this state would overwrite the real list.
+    it("offers nothing editable when the load failed", () => {
+      renderList({ loadError: loadError(), loaded: true });
+
+      expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+      for (const name of [
+        "Add a thing",
+        "Edit",
+        "Delete",
+        "Move up",
+        "Move down",
+      ]) {
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      }
+      expect(screen.queryByText("alpha")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("No things yet. Add your first one."),
+      ).not.toBeInTheDocument();
+    });
+
+    it("retries through loadError.onRetry", () => {
+      const error = loadError();
+      renderList({ loadError: error });
+
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+      expect(error.onRetry).toHaveBeenCalledOnce();
+    });
+  });
+
   it("names the section and renders every item through renderItem", () => {
     renderList();
 
