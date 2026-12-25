@@ -8,6 +8,7 @@ import { ImageService } from "@kari/shared/services/images";
 import { TokenGetter } from "@kari/shared/services/http";
 import {
   answerYes,
+  expectDeepLinkSurvivesFailedLoad,
   expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
@@ -1280,6 +1281,17 @@ describe("AdminOtherWorksPage new item", () => {
 });
 
 describe("AdminOtherWorksPage before the list has loaded", () => {
+  it("keeps a deep link through a failed load and opens it on Retry", () =>
+    expectDeepLinkSurvivesFailedLoad(
+      <AdminOtherWorksPage />,
+      "/other-works/:id?",
+      "/other-works/b1",
+      () =>
+        vi
+          .mocked(BlogService.getListFromApi)
+          .mockRejectedValueOnce(new Error("GET failed")),
+    ));
+
   it("does not call the section empty while the list is loading", () =>
     expectNoEmptyClaimWhileLoading(
       <AdminOtherWorksPage />,

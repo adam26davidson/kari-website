@@ -19,11 +19,13 @@ export interface AdminList<T> {
    */
   setList: (list: Array<T>) => void;
   /**
-   * True once the latest load has settled (successfully or not), and false
-   * again while a retry is in flight — the list is `[]` then only because
-   * nothing has arrived. Lets URL-driven pages hold off judging an editor
-   * id, and the list hold off calling the section empty (#1278), until the
-   * list is real.
+   * True once the latest load has succeeded — false before it settles,
+   * after it fails, and again while a retry is in flight, since the list
+   * is `[]` then only because nothing has arrived. Lets URL-driven pages
+   * hold off judging an editor id, and the list hold off calling the
+   * section empty (#1278), until the list is real: a failed load must not
+   * rule a deep link's id stale, or a successful Retry lands on the list
+   * instead of the item she opened (#1296).
    */
   loaded: boolean;
   loadFailed: boolean;
@@ -68,13 +70,13 @@ export function useAdminList<T extends { id: string }>({
     try {
       const data = await getList(getAccessTokenSilently);
       setList(data);
+      setLoaded(true);
     } catch (error) {
       // Never show an empty editable list after a failed load — saving it
       // would overwrite the real data.
       console.error(error);
       setLoadFailed(true);
     } finally {
-      setLoaded(true);
       hideLoading();
     }
   }, [noun, getList, getAccessTokenSilently, showLoading, hideLoading]);

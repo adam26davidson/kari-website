@@ -88,18 +88,20 @@ describe("useAdminList loaded flag", () => {
     expect(screen.getByText("loaded: true")).toBeInTheDocument();
   });
 
-  it("is true after a failed load too", async () => {
+  // A failed load leaves the list unknown, not empty: a page must not
+  // rule a deep link's id stale on it (#1296).
+  it("stays false after a failed load", async () => {
     getList.mockRejectedValue(new Error("GET failed"));
     renderWithAdminUi(<Host />);
 
     expect(await screen.findByText("retry")).toBeInTheDocument();
-    expect(screen.getByText("loaded: true")).toBeInTheDocument();
+    expect(screen.getByText("loaded: false")).toBeInTheDocument();
   });
 
   // A retry starts from an empty list again: until it settles, nothing is
   // known about the section, so a page must not judge it — neither call
   // it empty nor rule an editor id stale (#1278).
-  it("goes back to false while a retry is in flight", async () => {
+  it("stays false while a retry is in flight", async () => {
     getList.mockRejectedValueOnce(new Error("GET failed"));
     let resolveRetry!: (list: Array<Item>) => void;
     getList.mockReturnValueOnce(

@@ -22,7 +22,7 @@ const COLUMN = "mx-auto flex w-full max-w-[840px] flex-col gap-4 sm:gap-6";
 export interface ItemListProps<T extends { id: string }> {
   items: Array<T>;
   /**
-   * False until the page's first load has settled. Until then `items` is
+   * False until the page's load has succeeded. Until then `items` is
    * empty only because nothing has arrived, so the list must not say the
    * section is empty — that copy is legible through the loading overlay's
    * dim (#1278). Required, so no list page can forget to pass it.

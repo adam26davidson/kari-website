@@ -11,6 +11,7 @@ import {
 } from "@kari/shared/utils/upload-size";
 import {
   answerYes,
+  expectDeepLinkSurvivesFailedLoad,
   expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
@@ -639,6 +640,20 @@ describe("AdminHaigaPage routing", () => {
 });
 
 describe("AdminHaigaPage before the list has loaded", () => {
+  it("keeps a deep link through a failed load and opens it on Retry", () =>
+    expectDeepLinkSurvivesFailedLoad(
+      <AdminHaigaPage />,
+      "/haiga/:id?",
+      "/haiga/h1",
+      () =>
+        vi
+          .mocked(HaigaService.getListFromApi)
+          .mockRejectedValueOnce(new Error("GET failed"))
+          .mockResolvedValueOnce([
+            { id: "h1", lines: [], publisher: "kari", image: "old.png" },
+          ]),
+    ));
+
   it("does not call the section empty while the list is loading", () =>
     expectNoEmptyClaimWhileLoading(
       <AdminHaigaPage />,

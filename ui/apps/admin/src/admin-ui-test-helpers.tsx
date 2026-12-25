@@ -294,3 +294,29 @@ export async function expectNoEmptyClaimWhileLoading(
   await act(async () => retry.resolve([]));
   expect(screen.getByText(emptyCopy)).toBeTruthy();
 }
+
+/**
+ * Checks that a deep link to one item (`/haiku/h1`) survives a failed list
+ * load, so a successful Retry opens the item she asked for rather than
+ * dropping her on the list (#1296). A failed load is not a verdict that
+ * the id is stale: the list is not known yet. `failNextLoad` makes the
+ * page's next list fetch reject; the fetch after it (the Retry's) must
+ * resolve with a list containing the linked item.
+ */
+export async function expectDeepLinkSurvivesFailedLoad(
+  ui: React.ReactElement,
+  path: string,
+  deepLink: string,
+  failNextLoad: () => void,
+) {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  failNextLoad();
+  const { router } = renderAdminPage(ui, path, deepLink);
+
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(router.state.location.pathname).toBe(deepLink);
+
+  await act(async () => retry.click());
+  expect(await screen.findByRole("button", { name: "Save" })).toBeTruthy();
+  expect(router.state.location.pathname).toBe(deepLink);
+}
