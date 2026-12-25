@@ -11,6 +11,7 @@ import {
 } from "@kari/shared/utils/upload-size";
 import {
   answerYes,
+  expectDeepLinkSurvivesFailedLoad,
   expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
@@ -684,6 +685,17 @@ describe("AdminPhotographyPage routing", () => {
 });
 
 describe("AdminPhotographyPage before the list has loaded", () => {
+  it("keeps a deep link through a failed load and opens it on Retry", () =>
+    expectDeepLinkSurvivesFailedLoad(
+      <AdminPhotographyPage />,
+      "/photography/:id?",
+      "/photography/p1",
+      () =>
+        vi
+          .mocked(PhotographyService.getListFromApi)
+          .mockRejectedValueOnce(new Error("GET failed")),
+    ));
+
   it("does not call the section empty while the list is loading", () =>
     expectNoEmptyClaimWhileLoading(
       <AdminPhotographyPage />,

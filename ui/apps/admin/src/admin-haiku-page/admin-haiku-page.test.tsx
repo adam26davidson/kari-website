@@ -6,6 +6,7 @@ import { HaikuService } from "@kari/shared/services/haiku";
 import {
   answerNo,
   answerYes,
+  expectDeepLinkSurvivesFailedLoad,
   expectNoEmptyClaimWhileLoading,
   navigateInTest,
   renderAdminPage,
@@ -526,6 +527,17 @@ describe("AdminHaikuPage routing", () => {
 });
 
 describe("AdminHaikuPage before the list has loaded", () => {
+  it("keeps a deep link through a failed load and opens it on Retry", () =>
+    expectDeepLinkSurvivesFailedLoad(
+      <AdminHaikuPage />,
+      "/haiku/:id?",
+      "/haiku/h1",
+      () =>
+        vi
+          .mocked(HaikuService.getListFromApi)
+          .mockRejectedValueOnce(new Error("GET failed")),
+    ));
+
   it("does not call the section empty while the list is loading", () =>
     expectNoEmptyClaimWhileLoading(
       <AdminHaikuPage />,
