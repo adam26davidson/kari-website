@@ -194,8 +194,8 @@ export function AdminBackgroundPage() {
 
   const showingDefault = !imageFile && settings.backgroundPhoto === "";
 
-  // Shared by the failed and the loaded page, so the title keeps its
-  // place whichever one shows (#1287).
+  // Shared by the loading, the failed and the loaded page, so the title
+  // keeps its place whichever one shows (#1287, #1297).
   const column = "mx-auto flex w-full max-w-[1080px] flex-col gap-7";
   const title = <PageTitle>Appearance</PageTitle>;
 
@@ -217,8 +217,10 @@ export function AdminBackgroundPage() {
   const updateSettings = (change: Partial<SiteSettings>) =>
     setSettings({ ...settings, ...change });
 
+  // Only the title while the load is in flight: the form waits for the
+  // real settings (see `loaded`), but where she is need not (#1297).
   if (!loaded) {
-    return null;
+    return <div className={column}>{title}</div>;
   }
 
   return (

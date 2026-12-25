@@ -149,6 +149,43 @@ describe("HomePageEditor initial load", () => {
     renderPage();
 
     expect(screen.queryByText("Save")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Your welcome text"),
+    ).not.toBeInTheDocument();
+    // But the greeting is already there, as the list pages' titles are
+    // while they load (#1297).
+    expect(
+      screen.getByRole("heading", {
+        name: /^Good (morning|afternoon|evening), Kari$/,
+      }),
+    ).toBeInTheDocument();
+    answer({ photo: "old.png", blurb: "hello" });
+    expect(await screen.findByDisplayValue("hello")).toBeInTheDocument();
+  });
+
+  it("keeps the greeting on screen while a retry is in flight", async () => {
+    // Retry clears the failure before the second load answers; the
+    // greeting must not drop out for that window (#1297).
+    vi.mocked(HomePageService.getFromApi).mockRejectedValueOnce(
+      new Error("network down"),
+    );
+    let answer!: (data: HomePageData) => void;
+    vi.mocked(HomePageService.getFromApi).mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+
+    renderPage();
+    await userEvent.click(await screen.findByText("Retry"));
+
+    expect(
+      screen.queryByText("Failed to load home page data."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Save")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: /^Good (morning|afternoon|evening), Kari$/,
+      }),
+    ).toBeInTheDocument();
     answer({ photo: "old.png", blurb: "hello" });
     expect(await screen.findByDisplayValue("hello")).toBeInTheDocument();
   });
