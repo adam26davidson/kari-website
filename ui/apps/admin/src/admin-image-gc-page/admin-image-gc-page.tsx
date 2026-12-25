@@ -263,6 +263,8 @@ export function AdminImageGcPage() {
       `This will permanently delete ${countOfImages(report.orphaned.length)}` +
         " from storage. This cannot be undone. Do you want to continue?",
       () => runGc(false),
+      undefined,
+      { destructive: true },
     );
   };
 

@@ -316,6 +316,8 @@ describe("AdminImageGcPage real run", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       expect.stringContaining("permanently delete 2 unused images"),
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
 
     vi.mocked(ImageService.gc).mockResolvedValue(realRunReport);

@@ -114,8 +114,11 @@ export function AdminHaikuPage() {
     // A haiku has no title, so its first written line names it in the
     // confirmation — the same words the row shows.
     const haiku = haikuList.find((item) => item.id === id);
-    confirm(deleteConfirmationMessage("haiku", ...(haiku?.lines ?? [])), () =>
-      deleteHaiku(id),
+    confirm(
+      deleteConfirmationMessage("haiku", ...(haiku?.lines ?? [])),
+      () => deleteHaiku(id),
+      undefined,
+      { destructive: true },
     );
   };
 

@@ -169,6 +169,8 @@ describe("AdminHaikuPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       'Delete the haiku "summer grass"?',
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 
@@ -183,6 +185,8 @@ describe("AdminHaikuPage deletion", () => {
     expect(adminUi.confirm).toHaveBeenCalledWith(
       "Delete this untitled haiku?",
       expect.any(Function),
+      undefined,
+      { destructive: true },
     );
   });
 

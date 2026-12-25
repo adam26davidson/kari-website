@@ -168,6 +168,8 @@ export function AdminPhotographyPage() {
         post?.subtitle,
       ),
       () => deletePost(id),
+      undefined,
+      { destructive: true },
     );
   };
 
