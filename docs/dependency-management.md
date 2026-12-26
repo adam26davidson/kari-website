@@ -55,11 +55,12 @@ every `npm ci` in CI.
 
 The Frontend CI job runs `npm audit --omit=dev --audit-level=high` right
 after `npm ci` and writes its report to the job summary (#462). It never
-blocks: the step has `continue-on-error`, so a finding — or the audit
-endpoint being unreachable — shows that step red and adds a warning
-annotation while the job stays green. Look there, not only at the
-Dependabot alerts tab, which has missed advisories `npm audit` reports
-(#285). Dev-scope findings are out of this step's scope (#1188, #1288).
+blocks: the step has `continue-on-error`, so the job stays green and
+the step's own status is not a reliable signal. A finding — or the audit
+endpoint being unreachable — shows up as a `npm audit --omit=dev exited`
+warning annotation on the run and in the job summary's report. Look
+there, not only at the Dependabot alerts tab, which has missed
+advisories `npm audit` reports (#285). Dev-scope findings are out of this step's scope (#1188, #1288).
 Making it blocking is an open maintainer decision.
 
 ## Renovate
