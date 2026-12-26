@@ -129,9 +129,10 @@ export function HomePageEditor() {
     }
   };
 
-  // Shared by the failed and the loaded page, so the greeting keeps its
-  // place whichever one shows (#1287). It comes from her account and the
-  // clock, not from the load, so it is true in both.
+  // Shared by the loading, the failed and the loaded page, so the
+  // greeting keeps its place whichever one shows (#1287, #1297). It comes
+  // from her account and the clock, not from the load, so it is true in
+  // all three.
   const column = "mx-auto flex w-full max-w-[720px] flex-col gap-8";
   const title = (
     <PageTitle>{greetingFor(new Date().getHours(), name)}</PageTitle>
@@ -151,8 +152,10 @@ export function HomePageEditor() {
     );
   }
 
+  // Only the greeting while the load is in flight: the form waits for
+  // the real data (see `loaded`), but the greeting need not (#1297).
   if (!loaded) {
-    return null;
+    return <div className={column}>{title}</div>;
   }
 
   return (

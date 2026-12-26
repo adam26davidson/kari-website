@@ -159,6 +159,40 @@ describe("AdminBackgroundPage initial load", () => {
 
     await waitFor(() => expect(ImageService.list).toHaveBeenCalled());
     expect(screen.queryByText("Save")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    // But the page already says where she is, as the list pages do
+    // while they load (#1297).
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Appearance" }),
+    ).toBeInTheDocument();
+    answer({ backgroundPhoto: "current.webp" });
+    expect(await screen.findByText("Site background")).toBeInTheDocument();
+  });
+
+  it("keeps the page title on screen while a retry is in flight", async () => {
+    // Retry clears the failure before the second load answers; the
+    // heading must not drop out for that window (#1297).
+    vi.mocked(SiteSettingsService.getFromApi).mockRejectedValueOnce(
+      new Error("network down"),
+    );
+    let answer!: (settings: SiteSettings) => void;
+    vi.mocked(SiteSettingsService.getFromApi).mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+
+    renderPage();
+    await userEvent.click(await screen.findByText("Retry"));
+
+    await waitFor(() =>
+      expect(SiteSettingsService.getFromApi).toHaveBeenCalledTimes(2),
+    );
+    expect(
+      screen.queryByText("Failed to load the site's appearance settings."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Save")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Appearance" }),
+    ).toBeInTheDocument();
     answer({ backgroundPhoto: "current.webp" });
     expect(await screen.findByText("Site background")).toBeInTheDocument();
   });
