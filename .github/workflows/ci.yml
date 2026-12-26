@@ -112,6 +112,45 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Advisory, never blocking (#462): Dependabot's alert tab has missed
+      # advisories `npm audit` reports (#285), so this puts the prod-scope
+      # report in the job summary on every run. continue-on-error keeps the
+      # job green when it finds something, so a new upstream CVE that needs
+      # a major migration cannot fail every PR until that lands; the step
+      # still shows red and raises a warning annotation. --audit-level only
+      # sets the exit code: lower-severity findings still print. Dev scope
+      # is deliberately out (#1188, #1288). Runs right after install so a
+      # later failure cannot skip it.
+      - name: Audit production dependencies (advisory)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          report="$RUNNER_TEMP/npm-audit.txt"
+          status=0
+          npm audit --omit=dev --audit-level=high > "$report" 2>&1 ||
+            status=$?
+          cat "$report"
+          {
+            echo "## npm audit (production dependencies, advisory)"
+            echo ""
+            if [ "$status" -eq 0 ]; then
+              echo "No high or critical advisories in prod scope."
+            else
+              echo "**npm audit exited $status**: high/critical advisories" \
+                "in prod scope, or the audit itself could not run. This" \
+                "does not block the PR."
+            fi
+            echo ""
+            echo '```'
+            cat "$report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::npm audit --omit=dev exited $status (advisory)" \
+              "— see the job summary"
+          fi
+          exit "$status"
+
       # `lint` is eslint followed by `format:check` (prettier), so this one
       # step is also the formatting gate (#367).
       - name: Lint and format check
