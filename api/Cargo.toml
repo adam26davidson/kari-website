@@ -35,7 +35,7 @@ aws-config = "1.13.4"
 # removes dead code, not the client S3 calls actually use.
 aws-sdk-s3 = { version = "1.163.0", default-features = false, features = ["sigv4a", "http-1x", "default-https-client", "rt-tokio"] }
 aws-smithy-types = "1.9.5"
-async-trait = "0.1.92"
+async-trait = "0.1.95"
 mime_guess = "2.0.5"
 uuid = { version = "1.27.0", features = ["v4"] }
 dotenvy = "0.15.7"
