@@ -53,7 +53,7 @@ set -uo pipefail
 # renovate: datasource=docker
 ACTIONLINT_IMAGE="${ACTIONLINT_IMAGE:-rhysd/actionlint:1.7.12}"
 # renovate: datasource=docker
-SHELLCHECK_IMAGE="${SHELLCHECK_IMAGE:-koalaman/shellcheck:v0.11.0}"
+SHELLCHECK_IMAGE="${SHELLCHECK_IMAGE:-koalaman/shellcheck:v0.12.0}"
 # Only a YAML→JSON converter, so the floating major tag is fine.
 # renovate: datasource=docker
 YQ_IMAGE="${YQ_IMAGE:-mikefarah/yq:4}"
