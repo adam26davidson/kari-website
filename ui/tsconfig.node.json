@@ -13,6 +13,7 @@
   "include": [
     "apps/*/vite.config.ts",
     "vite-bundle-budget.ts",
+    "vite-dev-port-file.ts",
     "vitest.config.ts"
   ]
 }
