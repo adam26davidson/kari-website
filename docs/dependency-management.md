@@ -60,8 +60,8 @@ the step's own status is not a reliable signal. A finding — or the audit
 endpoint being unreachable — shows up as a `npm audit --omit=dev exited`
 warning annotation on the run and in the job summary's report. Look
 there, not only at the Dependabot alerts tab, which has missed
-advisories `npm audit` reports (#285). Dev-scope findings are out of this step's scope (#1188, #1288).
-Making it blocking is an open maintainer decision.
+advisories `npm audit` reports (#285). Dev-scope findings are out of
+this step's scope (#1188, #1288). Making it blocking is an open maintainer decision.
 
 ## Renovate
 
