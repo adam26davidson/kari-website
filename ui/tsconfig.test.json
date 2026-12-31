@@ -29,17 +29,20 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  // vite-bundle-budget.ts and vitest.config.ts are build/test tooling,
-  // type-checked by tsconfig.node.json alongside vite.config.ts;
-  // playwright.config.ts likewise, by tsconfig.e2e.json alongside the specs.
-  // They are listed here too so their tests in the config project may import
-  // them: a composite project has to list every file in its program.
+  // The vite configs, vite-bundle-budget.ts, vite-dev-port-file.ts and
+  // vitest.config.ts are build/test tooling, type-checked by
+  // tsconfig.node.json; playwright.config.ts likewise, by tsconfig.e2e.json
+  // alongside the specs. They are listed here too so their tests in the
+  // config project may import them: a composite project has to list every
+  // file in its program.
   "include": [
     "apps/*/src",
+    "apps/*/vite.config.ts",
     "packages/*/src",
     "test",
     "playwright.config.ts",
     "vite-bundle-budget.ts",
+    "vite-dev-port-file.ts",
     "vitest.config.ts"
   ]
 }

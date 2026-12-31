@@ -37,9 +37,60 @@ Stacks are per-worktree: compose's directory-based project naming keeps
 each worktree's S3 container separate, and dev.sh uses the default ports
 (S3 9000, API 3000) when free but picks free ports otherwise (override
 with `KARI_S3_PORT` / `KARI_API_PORT`; `KARI_S3_PORT=0` means
-ephemeral). It prints the chosen URLs at startup and wires them into the
-UI/API via env vars, so N stacks can run in parallel and `docker compose
-down` in one worktree never touches another's stack.
+ephemeral). It prints the API and S3 URLs at startup and wires them into
+the UI/API via env vars, so N stacks can run in parallel and `docker
+compose down` in one worktree never touches another's stack. The two vite
+servers take 5173 / 5174 unless those are taken; their real URLs arrive on
+the `stack ready:` line below.
+
+A second stack needs its own worktree: vite 8 refuses a second dev server
+for the same project directory ("Found another Vite dev process for this
+project"), and the S3 container is per-worktree too.
+
+### Waiting for the stack, and stopping it
+
+Two plain-text lines, at the start of a line and uncoloured, are there for
+a script or agent driving the stack (#474):
+
+```
+stop with: kill 12345
+...
+stack ready: api=http://localhost:3000 ui=http://localhost:5173/ admin=http://localhost:5174/admin/ s3=http://localhost:9000/kari-e2e
+```
+
+- **Wait on `stack ready:`.** It is printed once, only after the API
+  answers `GET /health` with 200 AND both vite servers are listening, and
+  it carries the ports they actually got. Redirect the output to a log
+  and wait with `grep -q '^stack ready:' <log>`. Do not wait on the
+  `Dev stack for ...` banner — it is printed before an API build that can
+  take minutes — nor on vite's own `Local:` lines (ANSI-coloured even in a
+  file), nor on `grep error`, which matches crate names such as
+  `thiserror` scrolling past during the build.
+- **`/health` is the "is the API up" probe**, and it is a dependency
+  probe: it reads and writes the bucket (cached for 60s), so 200 means the
+  API and its bucket both work. With a broken bucket the ready line never
+  prints, which is the point.
+- **`screenshots.mjs --base-url`** is the origin of the `admin=` URL (e.g.
+  `http://localhost:5174`).
+- **Stop with the `stop with:` line's command.** That pid is `dev.sh`
+  itself: SIGTERM (or Ctrl-C) runs its teardown — API, both vite servers,
+  the local S3 container — and exits 0. Signal that pid, not a wrapper
+  shell or pipeline you launched it through (a harness's background-task
+  handle is usually one of those, #559 / #849), and never `pkill -f
+  dev.sh`, which can match your own shell. A server that dies on its own
+  still ends the stack with that server's exit status.
+- **Budget for a cache miss.** With the API binary cached the line comes
+  within seconds; on a miss (any `api/` change, a new rustc, a pruned
+  cache) the build can take 5–25 minutes. Give a backgrounded stack a
+  timeout to match, not a 600s default that kills it mid-build. dev.sh
+  itself never gives up waiting: no line yet just means not ready yet.
+
+The vite ports come from a small dev-only plugin
+(`ui/vite-dev-port-file.ts`): `dev.sh` exports `KARI_DEV_PORT_DIR`, a
+private temp dir it removes on exit, and each dev server writes the port it
+bound to `<public|admin>.port` there. With the variable unset — plain
+`npm run dev` — the plugin does nothing. The line is printed once; a vite
+restart onto a different port is not re-announced.
 
 ### The API binary is cached across worktrees
 

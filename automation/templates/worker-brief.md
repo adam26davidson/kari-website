@@ -149,13 +149,19 @@ the exception in the doc.
   `bash scripts/lint-workflows-test.sh`.
 - UI appearance changes (components, CSS, layout, `index.html`,
   UI deps): the visual check is REQUIRED. Start a dev stack in YOUR
-  worktree (`./scripts/dev.sh` — it picks free ports and prints them),
-  run `node e2e/screenshots.mjs` in `ui/` (pass `--base-url` for
-  non-default ports; a fresh worktree needs `./scripts/setup-worktree.sh`
-  first), then actually Read every PNG and fix what looks wrong before
-  proceeding. Stop the stack when you are done with it (SIGTERM the
-  `dev.sh` process you started — its trap tears down the API, vite and
-  the local S3 container); the dispatcher reaps whatever survives your
+  worktree with its output redirected to a log (`./scripts/dev.sh >
+  <log> 2>&1`), and wait until `grep -q '^stack ready:' <log>` passes —
+  never on the startup banner or a `grep error`, and with a background
+  timeout long enough for an API build on a cache miss (it can exceed
+  600s). Then run `node e2e/screenshots.mjs` in `ui/` (pass
+  `--base-url` with the origin of that line's `admin=` URL; a fresh
+  worktree needs `./scripts/setup-worktree.sh` first), then actually Read
+  every PNG and fix what looks wrong before proceeding. Stop the stack
+  when you are done with it by running the `kill <pid>` from its
+  `stop with:` line — that pid is `dev.sh` itself, whose trap tears down
+  the API, vite and the local S3 container; your task handle's wrapper
+  shell is not (details: `docs/local-development.md`, "Waiting for the
+  stack, and stopping it"). The dispatcher reaps whatever survives your
   session, but a stack left running wastes RAM for the rest of it. Admin
   pages are captured too and need no Auth0 credentials (#266: the dev and
   test bundles sign themselves in), so an admin-only change gets the same
