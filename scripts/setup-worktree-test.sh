@@ -10,6 +10,11 @@
 # what the script would actually invoke — no network, no install, no
 # containers. dev.sh starts the API through scripts/dev-api.sh, whose binary
 # cache is pointed at a temp dir (KARI_API_CACHE_DIR), never the real one.
+#
+# The stubs also stand in for what tells dev.sh the stack is up (#474): the
+# npm stub writes the port file the real vite plugin
+# (ui/vite-dev-port-file.ts) would, and the node stub answers dev.sh's
+# `/health` probe.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,18 +26,25 @@ DEV_API="$HERE/dev-api.sh"
 
 STUB_BIN="$(tmpdir)"
 # Stand-in for a long-running dev server. dev.sh's last act is to launch
-# three of them and block in `wait -n`, so a stub that returned immediately
-# would have dev.sh tear the whole stack down at once — and the assertions
+# three of them and block in `wait -n` on those three, so a stub that
+# returned immediately would have dev.sh tear the whole stack down at once —
+# and the assertions
 # would then be racing that teardown for the log lines the other two servers
 # had not written yet (green on a fast machine, red on a CI runner). Each
 # server stub instead runs until the harness releases it by creating
 # $STUB_STOP, so the tests wait for the stack rather than sample it. The
 # deadline is a backstop: no stub outlives the harness even if the release
-# never comes.
+# never comes. A number written into $STUB_STOP becomes the exit status, for
+# the case about a server dying on its own. Each stub logs its pid, so a case
+# can check that a teardown left none of them running.
 cat > "$STUB_BIN/stub-serve" <<'EOF'
 #!/usr/bin/env bash
+echo "stub server pid: $$" >>"$STUB_LOG"
 while [ "$SECONDS" -lt 60 ]; do
-  [ -e "${STUB_STOP:-/nonexistent}" ] && exit 0
+  if [ -e "${STUB_STOP:-/nonexistent}" ]; then
+    code="$(cat "$STUB_STOP")"
+    exit "${code:-0}"
+  fi
   sleep 0.05
 done
 echo "stub server: STUB_STOP was never created" >&2
@@ -49,8 +61,24 @@ case "${1:-}" in
     touch node_modules/.package-lock.json
     ;;
   # `npm run dev` / `npm run dev:admin` — vite dev servers, which run until
-  # they are stopped.
-  run) exec stub-serve ;;
+  # they are stopped. Under dev.sh each reports its port the way the real
+  # vite plugin does — the admin one only once $STUB_ADMIN_UP exists, when a
+  # case sets it, so that case can hold the admin server back.
+  run)
+    if [ -n "${KARI_DEV_PORT_DIR:-}" ]; then
+      echo "port dir: $KARI_DEV_PORT_DIR" >>"$STUB_LOG"
+      if [ "${2:-}" = dev:admin ]; then
+        while [ -n "${STUB_ADMIN_UP:-}" ] && [ ! -e "$STUB_ADMIN_UP" ] &&
+          [ "$SECONDS" -lt 60 ]; do
+          sleep 0.05
+        done
+        echo 45174 > "$KARI_DEV_PORT_DIR/admin.port"
+      else
+        echo 45173 > "$KARI_DEV_PORT_DIR/public.port"
+      fi
+    fi
+    exec stub-serve
+    ;;
 esac
 EOF
 # The npx stub reproduces what a real `npx playwright install` prints when
@@ -68,9 +96,18 @@ for _ in 1 2 3; do
     "downloading fallback build for ubuntu24.04-x64."
 done
 EOF
+# dev.sh's readiness probe is `node -e <fetch> <api>/health`. It answers
+# healthy unless a case sets $STUB_HEALTHY, which then gates it on that file
+# existing, so the case can hold the API back from being "up".
 cat > "$STUB_BIN/node" <<'EOF'
 #!/usr/bin/env bash
 echo "$PWD: node $*" >>"$STUB_LOG"
+case "${*: -1}" in
+  */health)
+    echo "health probe" >>"$STUB_LOG"
+    [ -z "${STUB_HEALTHY:-}" ] || [ -e "$STUB_HEALTHY" ]
+    ;;
+esac
 EOF
 # dev.sh shells out to these as well. dev-api.sh builds the API with
 # `cargo build` (after reading `rustc -Vv` for its cache key) and then runs
@@ -428,5 +465,115 @@ run_dev "$r" --help
 expect_contains "$r/out" "usage: scripts/dev.sh" "dev.sh --help prints usage"
 expect_eq "$(cat "$r/exit-code")" 0 "dev.sh --help exits 0"
 expect_eq "$(wc -c < "$r/stub.log")" 0 "dev.sh --help runs no commands"
+
+# --- dev.sh says when the stack is up, and how to stop it (issue #474) ----
+
+# The one line a script or agent waits on. Matched whole (grep -x), so it
+# also proves the line is plain text: an ANSI colour code would not match.
+ready="stack ready: api=http://localhost:31000 ui=http://localhost:45173/"
+ready+=" admin=http://localhost:45174/admin/"
+ready+=" s3=https://s3.us-east-2.amazonaws.com/test.karidavidson.com"
+stop_pid() { # <repo> → the pid named on dev.sh's `stop with:` line
+  sed -n 's/^stop with: kill \([0-9][0-9]*\)$/\1/p' "$1/out"
+}
+
+# 19. The ready line waits for the API: a probe that has already failed
+#     printed nothing, and the first one that passes prints the line —
+#     once, with the real URLs. The watcher that prints it exiting must not
+#     count as "a server died", or the stack would stop the moment it was up.
+r="$(new_repo)"
+STUB_HEALTHY="$r/healthy" STUB_PATH="$AWS_BIN" start_dev "$r" --aws
+wait_for_lines "$r/stub.log" "$r/ui: npm run dev" "$r/ui: npm run dev:admin" \
+  "$r: api binary started" "health probe"
+expect_not_contains "$r/out" "stack ready: api=" \
+  "dev.sh prints no ready line while /health fails"
+: > "$r/healthy"
+wait_for_lines "$r/out" "$ready"
+expect_eq "$(grep -cxF "$ready" "$r/out")" 1 \
+  "dev.sh prints the plain ready line, with every URL, once /health answers"
+# A negative about a teardown needs a moment to have happened in; the
+# watcher exits right after it prints, so one second is plenty.
+sleep 1
+if kill -0 "$(stop_pid "$r")" 2> /dev/null; then
+  echo "ok: the stack keeps running after the ready line"
+else
+  echo "FAIL: dev.sh stopped once its ready line was printed"
+  FAILURES=$((FAILURES + 1))
+fi
+stop_dev "$r"
+expect_eq "$(cat "$r/exit-code")" 0 "a ready stack still stops cleanly"
+
+# 20. ...and for both vite servers. This is the one time-based negative:
+#     dev.sh checks the port files before probing, so there is no marker to
+#     wait on while the admin server is held back — the sleep spans two of
+#     dev.sh's once-a-second polls.
+r="$(new_repo)"
+STUB_ADMIN_UP="$r/admin-up" STUB_PATH="$AWS_BIN" start_dev "$r" --aws
+wait_for_lines "$r/stub.log" "$r/ui: npm run dev" "$r/ui: npm run dev:admin" \
+  "$r: api binary started"
+sleep 2
+expect_not_contains "$r/out" "stack ready: api=" \
+  "dev.sh prints no ready line until the admin dev server is listening"
+: > "$r/admin-up"
+if wait_for_lines "$r/out" "$ready"; then
+  echo "ok: the ready line follows once the admin server reports its port"
+else
+  echo "FAIL: no ready line after the admin server reported its port"
+  FAILURES=$((FAILURES + 1))
+fi
+stop_dev "$r"
+
+# 21. The stop line names dev.sh itself — not the `timeout` wrapping it here,
+#     which is the wrapper-shell trap of #559/#849 — and SIGTERM to that pid
+#     is a clean, requested stop: exit 0, no server left running, and the
+#     private port dir removed.
+r="$(new_repo)"
+STUB_PATH="$AWS_BIN" start_dev "$r" --aws
+wait_for_lines "$r/out" "$ready"
+# The stub /health passes without waiting for the API stub, so wait for all
+# three servers to be running (and to have logged their pids) before the
+# signal, or the check below would only cover the ones that had started.
+deadline=$((SECONDS + 15))
+until [ "$(grep -c '^stub server pid: ' "$r/stub.log")" -ge 3 ] ||
+  [ "$SECONDS" -ge "$deadline" ]; do
+  sleep 0.05
+done
+pid="$(stop_pid "$r")"
+expect_contains "$r/out" "stop with: kill " "dev.sh prints how to stop it"
+if [ -n "$pid" ] && [ "$pid" != "$DEV_PID" ] && kill -0 "$pid" 2> /dev/null
+then
+  echo "ok: the stop line names dev.sh's own running pid"
+else
+  echo "FAIL: the stop line's pid '$pid' is not dev.sh's"
+  FAILURES=$((FAILURES + 1))
+fi
+kill -TERM "$pid" 2> /dev/null
+await_dev "$r"
+expect_eq "$(cat "$r/exit-code")" 0 "SIGTERM to dev.sh exits 0"
+survivors=
+while read -r server; do
+  kill -0 "$server" 2> /dev/null && survivors+=" $server"
+done < <(sed -n 's/^stub server pid: //p' "$r/stub.log")
+expect_eq "$survivors" "" "SIGTERM to dev.sh leaves no server running"
+expect_eq "$(grep -c '^stub server pid: ' "$r/stub.log")" 3 \
+  "the teardown check saw all three servers"
+port_dir="$(sed -n 's/^port dir: //p' "$r/stub.log" | head -n 1)"
+if [ -n "$port_dir" ] && [ ! -e "$port_dir" ]; then
+  echo "ok: dev.sh removes its port dir on the way out"
+else
+  echo "FAIL: dev.sh left its port dir '$port_dir' behind"
+  FAILURES=$((FAILURES + 1))
+fi
+: > "$r/stop" # release any stub a failed teardown left behind
+
+# 22. A server that dies on its own still ends the stack with ITS status:
+#     the exit 0 for a requested stop must not mask a crash.
+r="$(new_repo)"
+STUB_PATH="$AWS_BIN" start_dev "$r" --aws
+wait_for_lines "$r/out" "$ready"
+echo 3 > "$r/stop"
+await_dev "$r"
+expect_eq "$(cat "$r/exit-code")" 3 \
+  "a server exiting 3 on its own ends dev.sh with 3"
 
 finish_tests
