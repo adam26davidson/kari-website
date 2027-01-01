@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
 import { bundleBudget } from "../../vite-bundle-budget";
+import { devPortFile } from "../../vite-dev-port-file";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const uiRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -121,6 +122,9 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // Reports the port this dev server bound to (5174, or wherever vite
+    // bumped it), for scripts/dev.sh's `stack ready:` line (#474).
+    devPortFile("admin"),
     bundleBudget({ index: 815, "blog-post-editor": 495 }),
   ],
 });

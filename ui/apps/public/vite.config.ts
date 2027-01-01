@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { bundleBudget } from "../../vite-bundle-budget";
+import { devPortFile } from "../../vite-dev-port-file";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const uiRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -28,6 +29,9 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // Reports the port this dev server bound to, for scripts/dev.sh's
+    // `stack ready:` line (#474). A no-op outside dev.sh.
+    devPortFile("public"),
     // Ratchet floor for the chunk that decides how much JavaScript a
     // visitor pays for, pinned just above its current minified size
     // (issue #272). Vite's own chunk-size warning fails nothing, which is

@@ -12,12 +12,24 @@
 # otherwise a free port is picked automatically, so N stacks can run in
 # parallel with no coordination and `docker compose down` in one worktree
 # never touches another's stack. Override the choices with KARI_S3_PORT
-# (0 = ephemeral) and KARI_API_PORT. The chosen URLs are printed at startup
-# and exported to the UI/API, so every piece of one stack talks to that
-# stack only.
+# (0 = ephemeral) and KARI_API_PORT. The API and S3 URLs are printed at
+# startup and exported to the UI/API, so every piece of one stack talks to
+# that stack only.
 #
-# Ctrl-C tears everything down (API, both UI dev servers, and the S3
-# container).
+# Two lines are for whatever is waiting on the stack (issue #474), both
+# plain text at column 0:
+#   stop with: kill <pid>       printed at startup; <pid> is this script
+#   stack ready: api=... ui=... admin=... s3=...
+#                               printed once, only after GET /health answers
+#                               and both vite servers are listening, with
+#                               the ports they actually got
+# Wait with `grep -q '^stack ready:' <log>`; the banner comes minutes
+# before anything serves when the API has to be built. The vite ports come
+# from ui/vite-dev-port-file.ts, through the private KARI_DEV_PORT_DIR.
+#
+# Ctrl-C, or SIGTERM to this script, tears everything down (API, both UI
+# dev servers, and the S3 container) and exits 0. A server that dies on its
+# own takes the stack down with it, and its exit status.
 #
 # UI dependencies are installed by scripts/setup-worktree.sh, which this
 # script runs first; tests for that delegation live in
@@ -65,17 +77,26 @@ done
 scripts/setup-worktree.sh --quiet
 
 pids=()
+port_dir=
 cleanup() {
   trap - INT TERM EXIT
   if [ "${#pids[@]}" -gt 0 ]; then
     kill "${pids[@]}" 2> /dev/null || true
     wait "${pids[@]}" 2> /dev/null || true
   fi
+  if [ -n "$port_dir" ]; then
+    rm -rf "$port_dir"
+  fi
   if [ "$mode" = local ]; then
     docker compose down
   fi
 }
-trap cleanup INT TERM EXIT
+# A requested stop is a success: without the `exit 0`, Ctrl-C or a SIGTERM
+# would end the script with 130/143 and show up as a failed task (#584).
+# A server dying on its own still exits with its status, through `wait -n`
+# below and the EXIT trap.
+trap 'cleanup; exit 0' INT TERM
+trap cleanup EXIT
 
 # True when something on localhost already listens on the port. A connect
 # test is close enough for picking dev ports; the small window between
@@ -89,6 +110,43 @@ port_in_use() {
 free_port() {
   node -e 'const s=require("net").createServer();
     s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close();});'
+}
+
+# The port a UI dev server reported through ui/vite-dev-port-file.ts, once
+# it is listening; fails until then.
+reported_port() { # <public|admin>
+  local port
+  port=$(cat "$port_dir/$1.port" 2> /dev/null) || return 1
+  case "$port" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  echo "$port"
+}
+
+# True once the API answers GET /health with 200. That is a dependency
+# probe (S3 read and write), so it means the API AND its bucket work. node
+# rather than curl: it is already required, and it is what the test
+# harness stubs.
+api_healthy() {
+  node -e 'fetch(process.argv[1], { signal: AbortSignal.timeout(2000) })
+    .then((r) => process.exit(r.status === 200 ? 0 : 1),
+      () => process.exit(1));' "$VITE_API_URL/health" > /dev/null 2>&1
+}
+
+# Run in the background: poll until the whole stack serves, print the one
+# line a waiter greps for, and exit. No timeout — an API build on a cache
+# miss legitimately takes many minutes, and if a server dies first the stack
+# is torn down anyway. The port files are checked first so node is only
+# spawned once both vite servers are up.
+announce_ready() {
+  local public admin
+  until public=$(reported_port public) && admin=$(reported_port admin) &&
+    api_healthy; do
+    sleep 1
+  done
+  printf 'stack ready: api=%s ui=%s admin=%s s3=%s\n' "$VITE_API_URL" \
+    "http://localhost:$public/" "http://localhost:$admin/admin/" \
+    "$VITE_S3_URL"
 }
 
 # API port: explicit KARI_API_PORT wins; otherwise the conventional 3000
@@ -154,15 +212,22 @@ else
   export VITE_S3_URL=https://s3.us-east-2.amazonaws.com/test.karidavidson.com
 fi
 
+# Where the two vite servers report the ports they bound (5173 and 5174
+# unless taken). Private to this run, and removed on the way out.
+port_dir=$(mktemp -d)
+export KARI_DEV_PORT_DIR="$port_dir"
+
 echo
 echo "Dev stack for $PWD:"
 echo "  API:    http://localhost:$KARI_API_PORT"
 echo "  S3:     $VITE_S3_URL"
-echo "  UI:     vite picks a free port and prints its URL below (5173 by"
-echo "          default)"
-echo "  Admin:  a second vite on 5174 by default, at /admin/ — you are"
+echo "  UI:     vite on 5173 unless taken; the real URL is on the"
+echo "          'stack ready:' line once everything is up"
+echo "  Admin:  a second vite on 5174 unless taken, at /admin/ — you are"
 echo "          signed in automatically (no Auth0 login, no credentials);"
 echo "          run VITE_AUTH_MODE=auth0 scripts/dev.sh for a real one"
+echo
+echo "stop with: kill $$"
 echo
 
 # What the admin helper reads code from. In production this is a snapshot
@@ -199,5 +264,12 @@ pids+=($!)
 (cd ui && npm run dev:admin) &
 pids+=($!)
 
-# Exit when any of the three dies; the EXIT trap tears down the rest.
-wait -n
+# The watcher joins `pids` only so the teardown kills it too. It must stay
+# out of the `wait -n` list: it exits as soon as it has printed, and that is
+# not a server dying.
+servers=("${pids[@]}")
+announce_ready &
+pids+=($!)
+
+# Exit when any of the three servers dies; the EXIT trap tears down the rest.
+wait -n "${servers[@]}"
