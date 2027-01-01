@@ -135,8 +135,14 @@ backend_works || {
 # STUB_ACTIONLINT_EXIT / STUB_SHELLCHECK_EXIT control the exit code of
 # whichever actionlint/shellcheck the script picked.
 STUB_BIN="$(tmpdir)"
+# `--version` answers like mikefarah's and is not logged: the lint asks it
+# before trusting a local yq, and the log records only real conversions.
 cat > "$STUB_BIN/yq" <<'EOF'
 #!/usr/bin/env bash
+if [ "$1" = --version ]; then
+  echo "yq (https://github.com/mikefarah/yq/) version v4.44.3"
+  exit 0
+fi
 echo "yq $*" >> "$STUB_LOG"
 "$YAML2JSON" "${@: -1}"
 EOF
@@ -203,6 +209,45 @@ cp "$STUB_BIN/yq" "$STUB_BIN/actionlint" "$STUB_BIN/shellcheck" \
   "$NO_DOCKER_BIN/"
 chmod +x "$NO_DOCKER_BIN/yq" "$NO_DOCKER_BIN/actionlint" \
   "$NO_DOCKER_BIN/shellcheck"
+
+# A `docker` that is installed but cannot reach its daemon — a container or
+# remote session with the CLI and no socket (#486). Every command fails the
+# way the real CLI does there, `docker info` included.
+NO_DAEMON_BIN="$(tmpdir)"
+cat > "$NO_DAEMON_BIN/docker" <<'EOF'
+#!/usr/bin/env bash
+echo "docker $*" >> "$STUB_LOG"
+echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock." \
+  "Is the docker daemon running?" >&2
+exit 1
+EOF
+chmod +x "$NO_DAEMON_BIN/docker"
+
+# Every tool installed locally, docker without a daemon: nothing needs it.
+ALL_LOCAL_NO_DAEMON_BIN="$(tmpdir)"
+cp "$NO_DAEMON_BIN/docker" "$STUB_BIN/yq" "$STUB_BIN/actionlint" \
+  "$STUB_BIN/shellcheck" "$ALL_LOCAL_NO_DAEMON_BIN/"
+chmod +x "$ALL_LOCAL_NO_DAEMON_BIN"/*
+
+# The unrelated jq-wrapper `yq` (python's), which shares the name and
+# rejects mikefarah's flags, with everything else installed and working.
+WRONG_YQ_BIN="$(tmpdir)"
+cp "$STUB_BIN/docker" "$STUB_BIN/actionlint" "$STUB_BIN/shellcheck" \
+  "$WRONG_YQ_BIN/"
+cat > "$WRONG_YQ_BIN/yq" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = --version ]; then
+  echo "yq 3.4.3"
+  exit 0
+fi
+echo "yq $*" >> "$STUB_LOG"
+echo "yq: error: unrecognized arguments: -o=json" >&2
+exit 2
+EOF
+chmod +x "$WRONG_YQ_BIN"/*
+
+# No docker and no tools at all: nothing with an image fallback can run.
+EMPTY_BIN="$(tmpdir)"
 
 new_repo() {
   local repo
@@ -823,9 +868,114 @@ expect_contains "$r/out" ".github/workflows/ci.yml:14:" \
 expect_contains "$r/out" ".github/actions/stack/action.yml:2:" \
   "a wide composite-action line names its file and line"
 
+# --- a tool that cannot run is not a finding (#486) ------------------------
+# The lint still exits non-zero when a check cannot run — a check that
+# examines nothing must never read like a pass — but with its own status
+# (2) and its own closing line, naming the tool and why, so a missing
+# daemon cannot be mistaken for a finding, or a finding for a missing
+# daemon.
+
+# 35. Docker installed without a daemon, no tool installed: every check
+#     that needs one says it cannot run, none is reported as failing, and
+#     the checks needing no tool still run.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_PATH="$NO_DAEMON_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 2 "no daemon: exits 2, not 0 or 1"
+expect_contains "$r/out" "Is the docker daemon running?" \
+  "no daemon: shows docker's own error"
+expect_contains "$r/out" "daemon" "no daemon: names the daemon as the cause"
+for tool in actionlint shellcheck yq; do
+  expect_contains "$r/out" "$tool: cannot run" "no daemon: names $tool"
+done
+expect_not_contains "$r/out" "Lint failed" \
+  "no daemon: the closing line is not the findings one"
+expect_not_contains "$r/out" "parsed as YAML" \
+  "no daemon: no workflow is reported as unparseable"
+expect_contains "$r/out" "not a lint finding" \
+  "no daemon: the closing line says this is not a finding"
+expect_eq "$(grep -c '^docker run' "$r/stub.log")" 0 \
+  "no daemon: no image is run once the daemon is known unreachable"
+expect_contains "$r/out" "annotated docker-image pins" \
+  "no daemon: the pin check still runs"
+expect_contains "$r/out" "line width" "no daemon: the width check still runs"
+
+# 36. ...and a real finding from a check that did run still reads as one:
+#     exit 1, the findings line, and the could-not-run report as well.
+extra_script "$r" scripts/wide.sh "#$cols80"
+STUB_PATH="$NO_DAEMON_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 1 "no daemon + a finding: exits 1"
+expect_contains "$r/out" "scripts/wide.sh:2:" \
+  "no daemon + a finding: the finding is reported"
+expect_contains "$r/out" "Lint failed" \
+  "no daemon + a finding: the findings line is printed"
+expect_contains "$r/out" "not a lint finding" \
+  "no daemon + a finding: the missing tools are still reported"
+
+# 37. --images on a machine whose docker has no daemon: the same report,
+#     naming the flag, since the local binaries are deliberately not used.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_PATH="$NO_DAEMON_BIN" run_lint "$r" --images
+expect_eq "$(cat "$r/exit-code")" 2 "--images, no daemon: exits 2"
+expect_contains "$r/out" "--images" "--images, no daemon: names the flag"
+expect_contains "$r/out" "actionlint: cannot run" \
+  "--images, no daemon: names the tools"
+expect_not_contains "$r/out" "Lint failed" \
+  "--images, no daemon: the closing line is not the findings one"
+
+# 38. Every tool installed: a dead daemon does not matter, and is not even
+#     asked about — the probe runs only when an image would be used.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_PATH="$ALL_LOCAL_NO_DAEMON_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 0 "all local, no daemon: clean exits 0"
+expect_not_contains "$r/stub.log" "docker" \
+  "all local, no daemon: docker is never called"
+
+# 39. No docker at all, and nothing installed: the same report, not the old
+#     bare "docker is required" exit that skipped the tool-free checks.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_PATH="$EMPTY_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 2 "no docker, no tools: exits 2"
+expect_contains "$r/out" "docker is not installed" \
+  "no docker, no tools: says docker is not installed"
+expect_contains "$r/out" "shellcheck: cannot run" \
+  "no docker, no tools: names shellcheck"
+expect_contains "$r/out" "line width" \
+  "no docker, no tools: the width check still runs"
+
+# 40. A yq on PATH that is not mikefarah v4 is named as the wrong tool, not
+#     reported as a workflow that fails to parse; the other checks run.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_PATH="$WRONG_YQ_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 2 "wrong yq: exits 2"
+expect_contains "$r/out" "yq: cannot run" "wrong yq: names yq"
+expect_contains "$r/out" "mikefarah" "wrong yq: names the yq it needs"
+expect_contains "$r/out" "yq 3.4.3" "wrong yq: shows what the yq reported"
+expect_not_contains "$r/out" "parsed as YAML" \
+  "wrong yq: no workflow is reported as unparseable"
+expect_not_contains "$r/stub.log" "-o=json" \
+  "wrong yq: no conversion is attempted with it"
+expect_tool "$r" actionlint local "wrong yq"
+expect_tool "$r" shellcheck local "wrong yq"
+
+# 41. An image that docker cannot start (exit 125: a failed pull, say) is a
+#     tool that could not run, not a finding from it.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_ACTIONLINT_EXIT=125 STUB_PATH="$DOCKER_ONLY_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 2 "image start failure: exits 2"
+expect_contains "$r/out" "actionlint: cannot run" \
+  "image start failure: names the tool"
+expect_not_contains "$r/out" "Lint failed" \
+  "image start failure: the closing line is not the findings one"
+
 # --- the harness's own PATH guard (#357, #385) ------------------------------
 
-# 35. A lint that calls something off CORE_BIN_CMDS is caught even when, as
+# 42. A lint that calls something off CORE_BIN_CMDS is caught even when, as
 #     here, it discards the result and the lint itself still passes — which
 #     is exactly why the guard cannot rely on the lint failing.
 r="$(new_repo)"

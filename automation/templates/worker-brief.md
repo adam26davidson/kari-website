@@ -138,8 +138,8 @@ the exception in the doc.
   `timeout-minutes` assertions, shellcheck over every `*.sh` in the repo,
   the renovate annotation on every pinned docker image, and the 80-column
   limit on every `*.sh` and `.github` YAML line — and
-  it needs nothing installed, falling back to pinned docker images when a
-  tool is missing from PATH. Don't hand-roll a `docker run
+  it falls back to pinned docker images when a tool is missing from PATH,
+  so it needs either the tools or a running docker daemon. Don't hand-roll a `docker run
   koalaman/shellcheck` instead. CI passes `--images`, which uses the pins
   for every tool instead of whatever the runner has installed; add the
   flag locally if your run and CI disagree. If you touched the dispatcher, the
