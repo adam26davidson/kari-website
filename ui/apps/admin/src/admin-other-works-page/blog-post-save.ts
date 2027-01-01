@@ -2,8 +2,6 @@ import { BlogPost } from "@kari/shared/models";
 import { TokenGetter, UploadProgress } from "@kari/shared/services/http";
 import {
   apiImageUrl,
-  changeImageUrlToApi,
-  changeImageUrlToS3,
   getImageFileName,
   s3ImageUrl,
 } from "@kari/shared/utils/image-management-helpers";
@@ -136,13 +134,12 @@ export function planContentSave(
   // their file names.
   const keptImageFileNames: Array<string> = [];
   if (flip !== "none") {
-    const urlConverter =
-      flip === "publishing" ? changeImageUrlToS3 : changeImageUrlToApi;
+    const destinationUrl = flip === "publishing" ? s3ImageUrl : apiImageUrl;
     for (const originalImage of originalImages) {
       const newImage = newImagesBySrc.get(originalImage.src)?.shift();
       if (!newImage) continue;
       const fileName = getImageFileName(originalImage.src);
-      newImage.src = urlConverter(originalImage.src);
+      newImage.src = destinationUrl(fileName);
       if (fileName) {
         keptImageFileNames.push(fileName);
       } else {

@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  changeImageUrlToS3,
-  changeImageUrlToApi,
   getImageFileName,
   s3ImageUrl,
   s3VariantImageUrl,
@@ -103,28 +101,6 @@ describe("image-management-helpers", () => {
     it("returns an empty id for a bare images url", () => {
       expect(getImageFileName(`${S3}/images/`)).toBe("");
       expect(getImageFileName(`${S3}/images`)).toBe("");
-    });
-  });
-
-  describe("changeImageUrlToS3", () => {
-    it("rewrites an API url to the public S3 original", () => {
-      expect(changeImageUrlToS3(`${API}/images/photo.jpg`)).toBe(
-        `${S3}/images/photo.jpg/original.jpg`,
-      );
-    });
-
-    it("leaves an already-S3 url pointing at the same object", () => {
-      expect(changeImageUrlToS3(`${S3}/images/photo.jpg/original.jpg`)).toBe(
-        `${S3}/images/photo.jpg/original.jpg`,
-      );
-    });
-  });
-
-  describe("changeImageUrlToApi", () => {
-    it("rewrites a directory-layout S3 url to the API images path", () => {
-      expect(changeImageUrlToApi(`${S3}/images/photo.jpg/original.jpg`)).toBe(
-        `${API}/images/photo.jpg`,
-      );
     });
   });
 });
