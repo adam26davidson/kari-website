@@ -176,10 +176,13 @@ resolve() { # <tool> — sets how_<tool>
   local version
   if use_local "$1"; then
     # Only the yq flavour is ambiguous: the checks need mikefarah's v4.
+    # Its releases print `yq (https://github.com/mikefarah/yq/) version
+    # v4.44.3`, or before about v4.13 just `yq version 4.9.6`; the Python
+    # wrapper prints `yq 3.4.3`, with no `version` word.
     if [ "$1" = yq ]; then
       version="$(yq --version 2>&1)"
       version="${version%%$'\n'*}"
-      if [[ $version != *mikefarah* || ! $version =~ version\ v?4\. ]]; then
+      if [[ ! $version =~ ^yq\ .*version\ v?4\. ]]; then
         mark_unrunnable yq "the yq on PATH is not mikefarah/yq v4 (it" \
           "reports '$version'); put mikefarah's v4 first on PATH, remove" \
           "this one, or run with --images"

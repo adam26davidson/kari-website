@@ -133,14 +133,17 @@ backend_works || {
 # when it is standing in for yq, converts stdin the same way; `actionlint`
 # and `shellcheck` are no-ops that can be told to fail.
 # STUB_ACTIONLINT_EXIT / STUB_SHELLCHECK_EXIT control the exit code of
-# whichever actionlint/shellcheck the script picked.
+# whichever actionlint/shellcheck the script picked; STUB_YQ_IMAGE_EXIT makes
+# the yq image fail to start (docker's 125) without converting anything.
+# STUB_YQ_VERSION replaces what the local yq's `--version` prints.
 STUB_BIN="$(tmpdir)"
 # `--version` answers like mikefarah's and is not logged: the lint asks it
 # before trusting a local yq, and the log records only real conversions.
 cat > "$STUB_BIN/yq" <<'EOF'
 #!/usr/bin/env bash
 if [ "$1" = --version ]; then
-  echo "yq (https://github.com/mikefarah/yq/) version v4.44.3"
+  current="yq (https://github.com/mikefarah/yq/) version v4.44.3"
+  echo "${STUB_YQ_VERSION:-$current}"
   exit 0
 fi
 echo "yq $*" >> "$STUB_LOG"
@@ -151,6 +154,7 @@ cat > "$STUB_BIN/docker" <<'EOF'
 echo "docker $*" >> "$STUB_LOG"
 case "$*" in
   *mikefarah/yq*)
+    [ -n "${STUB_YQ_IMAGE_EXIT:-}" ] && exit "$STUB_YQ_IMAGE_EXIT"
     "$YAML2JSON"
     ;;
   *actionlint*)
@@ -973,9 +977,42 @@ expect_contains "$r/out" "actionlint: cannot run" \
 expect_not_contains "$r/out" "Lint failed" \
   "image start failure: the closing line is not the findings one"
 
+# 42. ...and the same for the yq image, which the timeout check runs once per
+#     workflow: the first failure stops the loop, and no workflow is reported
+#     as unparseable — the symptom #486 was filed for.
+r="$(new_repo)"
+good_workflow "$r" ci
+good_workflow "$r" deploy
+STUB_YQ_IMAGE_EXIT=125 STUB_PATH="$DOCKER_ONLY_BIN" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 2 "yq image start failure: exits 2"
+expect_contains "$r/out" "yq: cannot run" \
+  "yq image start failure: names yq"
+expect_not_contains "$r/out" "parsed as YAML" \
+  "yq image start failure: no workflow is reported as unparseable"
+expect_not_contains "$r/out" "Lint failed" \
+  "yq image start failure: the closing line is not the findings one"
+expect_eq "$(grep -c "mikefarah/yq" "$r/stub.log")" 1 \
+  "yq image start failure: the image is not retried for every workflow"
+
+# 43. mikefarah releases before about v4.13 print `yq version 4.9.6`, with no
+#     project URL: still the right yq, so it is used, not refused.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_YQ_VERSION="yq version 4.9.6" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 0 "old mikefarah yq: the lint passes"
+expect_not_contains "$r/out" "cannot run" "old mikefarah yq: is not refused"
+expect_tool "$r" yq local "old mikefarah yq"
+
+# 44. ...but mikefarah's v3, which takes different flags, still is.
+r="$(new_repo)"
+good_workflow "$r" ci
+STUB_YQ_VERSION="yq version 3.4.1" run_lint "$r"
+expect_eq "$(cat "$r/exit-code")" 2 "mikefarah yq v3: exits 2"
+expect_contains "$r/out" "yq: cannot run" "mikefarah yq v3: names yq"
+
 # --- the harness's own PATH guard (#357, #385) ------------------------------
 
-# 42. A lint that calls something off CORE_BIN_CMDS is caught even when, as
+# 45. A lint that calls something off CORE_BIN_CMDS is caught even when, as
 #     here, it discards the result and the lint itself still passes — which
 #     is exactly why the guard cannot rely on the lint failing.
 r="$(new_repo)"
