@@ -248,7 +248,8 @@ right".
 - Before pushing shell or workflow changes (`*.sh` anywhere in the repo,
   including `automation/`, and `.github/workflows/*`), run
   `./scripts/lint-workflows.sh` — the same script CI's `shell-lint` job
-  runs, needing nothing installed.
+  runs, needing either the tools installed or a running docker daemon
+  for their pinned images.
 - Undoing a temporary edit (a mutation-test tweak, a debug print): copy the
   file aside first (`cp f f.bak`, restore with `cp f.bak f`) or `git stash`
   / commit WIP. Never `git checkout -- <file>` or `git restore <file>` for

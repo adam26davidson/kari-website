@@ -57,11 +57,37 @@ without changing behaviour:
   arguments. For a run URL in a `run:` script, use the runner's
   `$GITHUB_SERVER_URL`, `$GITHUB_REPOSITORY` and `$GITHUB_RUN_ID` instead.
 
-Nothing to install — actionlint, shellcheck and yq each fall back to a
-pinned docker image when the binary is missing, so there is never a reason
-to hand-roll a `docker run koalaman/shellcheck` of your own.
+actionlint, shellcheck and yq each fall back to a pinned docker image
+when the binary is missing, so there is never a reason to hand-roll a
+`docker run koalaman/shellcheck` of your own.
 
 This is the script CI's `shell-lint` job runs.
+
+## What it needs to run
+
+Each of actionlint, shellcheck and yq must be either installed on PATH
+or runnable from its pinned image — and the image needs a reachable
+docker daemon, not just the `docker` CLI. The yq must be mikefarah's
+v4: `yq` is also the name of an unrelated Python jq wrapper that takes
+different flags. jq is always needed and has no image.
+
+The script checks all of that before linting. A tool that cannot run
+(the CLI with no daemon, as in a container or remote session with no
+socket; no docker at all; the wrong `yq`; or an image docker cannot
+start, such as a failed pull) is named with its reason, its check is
+skipped, and the checks that need no tool — the pin annotations and
+line width — still run. Exit status:
+
+- `0` — every check ran and found nothing.
+- `1` — a check found something (`Lint failed — see the findings
+  above.`). This wins even if some other check could not run.
+- `2` — nothing was found, but at least one check could not run
+  (`Lint incomplete — ... not a lint finding`). That is NOT a pass:
+  those checks examined nothing. Install the named tool or reach a
+  docker daemon, and run it again.
+
+`--images` needs the daemon for every tool, since it deliberately
+ignores installed binaries.
 
 ## `--images`, and why a local run can disagree with CI
 
