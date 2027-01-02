@@ -86,9 +86,3 @@ export const getImageFileName = (url: string): string => {
     ? segments[segments.length - 1]
     : (segments[marker + 1] ?? "");
 };
-
-export const changeImageUrlToS3 = (url: string) =>
-  s3ImageUrl(getImageFileName(url));
-
-export const changeImageUrlToApi = (url: string) =>
-  apiImageUrl(getImageFileName(url));
