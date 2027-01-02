@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ESLint } from "eslint";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 // eslint.config.js enables import-x/no-extraneous-dependencies so that an
 // import of a package the importing workspace does not declare -- a phantom
@@ -82,5 +84,32 @@ describe("undeclared (phantom) import lint rule", () => {
     ["e2e/probe.mjs", `import "@aws-sdk/client-s3";`],
   ])("stays quiet on %s importing %j", async (filePath, code) => {
     await expect(ruleMessages(filePath, code)).resolves.toEqual([]);
+  });
+
+  // Editor integrations often run ESLint from the repo root, not ui/, and
+  // the rule resolves relative globs against process.cwd() (ESLint's own
+  // `cwd` option does not reach it), so lint in a child process started at
+  // the repo root: every testFiles carve-out must still hold there.
+  it.each([
+    "packages/shared/src/test/probe.ts",
+    "apps/admin/src/probe.test.ts",
+    "apps/admin/src/probe-test-helpers.tsx",
+    "apps/admin/src/hooks/mock-probe.ts",
+  ])("stays quiet on %s when linted from the repo root", (relPath) => {
+    const uiRoot = fileURLToPath(new URL("../../", import.meta.url));
+    const child = spawnSync(
+      process.execPath,
+      [
+        `${uiRoot}node_modules/eslint/bin/eslint.js`,
+        "--format",
+        "json",
+        "--stdin",
+        "--stdin-filename",
+        `${uiRoot}${relPath}`,
+      ],
+      { cwd: `${uiRoot}..`, input: `import "vitest";\n`, encoding: "utf-8" },
+    );
+    const [result] = JSON.parse(child.stdout) as ESLint.LintResult[];
+    expect(result.messages.filter((m) => m.ruleId === RULE)).toEqual([]);
   });
 });

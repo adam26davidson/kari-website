@@ -35,7 +35,8 @@ const gitignorePath = fileURLToPath(new URL(".gitignore", import.meta.url));
 //   legitimately reach packages only a sub-workspace declares.
 //
 // Paths are absolute because the rule resolves a relative `packageDir`
-// against the process cwd, which editors do not set to ui/. An import that
+// against the process cwd, which editors do not set to ui/; for the same
+// reason every `testFiles` glob starts with `**/`. An import that
 // does not resolve at all is silently skipped (that is tsc's job), so
 // test/config/undeclared-imports.test.ts pins cases that must stay red.
 const uiRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -49,7 +50,7 @@ const workspaceDirs = JSON.parse(
 });
 const testFiles = [
   "**/*.test.{ts,tsx}",
-  "packages/*/src/test/**",
+  "**/packages/*/src/test/**",
   "**/*test-helpers.{ts,tsx}",
   "**/mock-*.{ts,tsx}",
 ];
