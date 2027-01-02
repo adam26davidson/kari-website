@@ -51,6 +51,35 @@ RANGE, not a stale plugin, so prefer the override to dropping the plugin
 Don't reach for `--legacy-peer-deps` — it would have to be threaded through
 every `npm ci` in CI.
 
+## Undeclared (phantom) imports
+
+npm hoists every workspace's dependencies into one `ui/node_modules`, so
+an import of a package the importing workspace never declared still
+resolves, until a lockfile shift moves the transitive it was borrowing
+(#167 shipped three such Tiptap imports). `npm run lint` catches this with
+`import-x/no-extraneous-dependencies` (`eslint-plugin-import-x`, #510),
+configured in `ui/eslint.config.js` with two scopes:
+
+- Workspace source (`apps/*/src/**`, `packages/*/src/**`) is checked
+  against its own workspace manifest plus the root one. The root holds
+  only devDependencies, and those (vitest, testing-library) may be
+  imported only from test files: `**/*.test.{ts,tsx}`,
+  `packages/*/src/test/**`, `**/*test-helpers.{ts,tsx}` and
+  `**/mock-*.{ts,tsx}`.
+- Everything else (`ui/test/**`, `ui/e2e/**`, `ui/scripts/**`, the vite
+  configs, root config files) may import anything any workspace
+  manifest declares.
+
+Type-only imports are checked too (`includeTypes`). An import that does
+not resolve at all is skipped; `tsc` reports that one.
+`ui/test/config/undeclared-imports.test.ts` pins phantom shapes that must
+stay red, so a resolver regression cannot turn the rule into a no-op.
+
+The fix for a report is to declare the package in the importing
+workspace's `package.json`, never to whitelist it or add a disable
+comment. The rule does not police the public/admin split (`@kari/*`
+imports count as internal); `ui/test/config/app-boundaries.test.ts` does.
+
 ## Vulnerability audit (CI, advisory)
 
 The Frontend CI job runs `npm audit --omit=dev --audit-level=high` right
