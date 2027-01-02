@@ -111,7 +111,10 @@ above still runs from `ui/`.
 npm hoists every workspace's dependencies into one `node_modules`, so an
 admin-only import from public code would still resolve and ship.
 `ui/test/config/app-boundaries.test.ts` is what actually enforces the
-split — keep it passing rather than working around it.
+split — keep it passing rather than working around it. The lint rule
+`import-x/no-extraneous-dependencies` separately catches any import of a
+package the importing workspace does not declare
+(`docs/dependency-management.md`).
 
 ## Coverage Is a Ratchet
 

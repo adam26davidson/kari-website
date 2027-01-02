@@ -78,10 +78,7 @@ describe("undeclared (phantom) import lint rule", () => {
     ["apps/admin/src/hooks/mock-probe.ts", `import "vitest";`],
     // Root-level files may use packages a sub-workspace declares.
     ["test/config/probe.test.ts", `import "tailwindcss";`],
-    [
-      "test/probe.test.ts",
-      `import "@kari/shared/services/site-settings";`,
-    ],
+    ["test/probe.test.ts", `import "@kari/shared/services/site-settings";`],
     ["e2e/probe.mjs", `import "@aws-sdk/client-s3";`],
   ])("stays quiet on %s importing %j", async (filePath, code) => {
     await expect(ruleMessages(filePath, code)).resolves.toEqual([]);
